@@ -9,6 +9,10 @@ _Updated 2026-12-01._
   album and playlist pages, playback with gapless queue, Now Playing, queue,
   Lock Screen controls. CarPlay templates build; check them in the simulator's
   CarPlay window.
+- Hearts on songs and albums (rows, album page, Now Playing) and Keep on This
+  iPhone in Library > Favorites: downloads every favorite's original file to
+  Application Support, skips what's already there, removes unhearted songs,
+  waits for Wi-Fi unless cellular is on, and plays kept files first.
 
 ## Blockers
 - CarPlay on a real device needs Apple's CarPlay audio entitlement for
@@ -18,6 +22,9 @@ _Updated 2026-12-01._
 ## Next
 - Progressive streaming so the first song starts before its file finishes
   downloading (see the `shortcut:` note in `TrackCache.swift`).
-- Downloads for offline listening, starring in Now Playing, lyrics
+- Downloads finish only while the app is open or just closed (see the
+  `shortcut:` note in `Downloads.swift`); move to a background URLSession if
+  big first syncs need to finish overnight.
+- Keeping playlists offline, lyrics
   (OpenSubsonic `getLyricsBySongId`), iPad and Mac layouts.
 - Check Now Playing eligibility and CarPlay on a real iPhone.

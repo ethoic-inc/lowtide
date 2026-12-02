@@ -96,6 +96,12 @@ public struct SubsonicClient: Sendable {
         return url("stream", params)
     }
 
+    /// The original file for keeping on the device. Unlike `stream`, servers
+    /// don't count a download as a play.
+    public func downloadURL(songID: String) -> URL {
+        url("download", [.init(name: "id", value: songID)])
+    }
+
     public func coverArtURL(_ id: String?, size: Int = 600) -> URL? {
         guard let id else { return nil }
         return url("getCoverArt", [.init(name: "id", value: id), .init(name: "size", value: String(size))])
@@ -181,8 +187,13 @@ public struct SubsonicClient: Sendable {
         ], key: "searchResult3") ?? .empty
     }
 
-    public func setStarred(_ starred: Bool, songID: String) async throws {
-        let _: Empty? = try await get(starred ? "star" : "unstar", [.init(name: "id", value: songID)], key: nil)
+    /// Favorites: hearts on songs and albums, kept on the server so every device sees them.
+    public func setStarred(_ starred: Bool, _ target: StarTarget) async throws {
+        let _: Empty? = try await get(starred ? "star" : "unstar", [target.queryItem], key: nil)
+    }
+
+    public func starred() async throws -> Starred {
+        try await get("getStarred2", key: "starred2") ?? .empty
     }
 
     /// Tells the server a song is playing (`submission: false`) or was played.

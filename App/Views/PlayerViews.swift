@@ -63,9 +63,20 @@ struct NowPlayingView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(player.current?.title ?? "Not Playing")
-                    .font(.title2.bold())
-                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(player.current?.title ?? "Not Playing")
+                        .font(.title2.bold())
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let song = player.current {
+                        let isOn = model.favorites.contains(song)
+                        HeartButton(isOn: isOn) { model.favorites.toggle(song) }
+                            .labelStyle(.iconOnly)
+                            .font(.title2)
+                            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.75)))
+                            .symbolEffect(.bounce, value: isOn)
+                    }
+                }
                 Text(player.current?.artist ?? " ")
                     .font(.title3)
                     .opacity(0.7)

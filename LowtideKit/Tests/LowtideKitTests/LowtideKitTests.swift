@@ -34,6 +34,35 @@ struct ClientTests {
         #expect(converted.absoluteString.contains("maxBitRate=320"))
     }
 
+    @Test func favoritesUseTheRightIDs() throws {
+        let client = SubsonicClient(account: account)
+        #expect(client.downloadURL(songID: "42").path() == "/rest/download")
+        #expect(StarTarget.song("s1").queryItem == URLQueryItem(name: "id", value: "s1"))
+        #expect(StarTarget.album("a1").queryItem == URLQueryItem(name: "albumId", value: "a1"))
+    }
+
+    @Test func decodesStarred() throws {
+        let json = """
+        {"subsonic-response":{"status":"ok","starred2":{
+          "song":[{"id":"s9","title":"Nine","starred":"2026-12-01T10:00:00Z"}],
+          "album":[{"id":"a1","name":"Tides"}]}}}
+        """
+        let starred = try #require(try SubsonicClient.decode(Starred.self, from: Data(json.utf8), key: "starred2"))
+        #expect(starred.songs.map(\.id) == ["s9"])
+        #expect(starred.albums.map(\.id) == ["a1"])
+        let empty = #"{"subsonic-response":{"status":"ok","starred2":{}}}"#
+        #expect(try SubsonicClient.decode(Starred.self, from: Data(empty.utf8), key: "starred2")?.songs.isEmpty == true)
+    }
+
+    @Test func offlinePlanKeepsEachSongOnce() {
+        let album = Album(id: "a1", name: "Tides", song: [
+            Song(id: "s2", title: "Two", track: 2), Song(id: "s1", title: "One", track: 1),
+        ])
+        let wanted = OfflinePlan.songs(favorites: [Song(id: "s2", title: "Two"), Song(id: "s9", title: "Nine")], albums: [album])
+        #expect(wanted.map(\.id) == ["s1", "s2", "s9"])
+        #expect(OfflinePlan.removals(onDevice: ["s1", "s7"], wanted: wanted) == ["s7"])
+    }
+
     @Test func normalizesServerAddresses() {
         #expect(ServerAccount.normalizedURL("music.example.com")?.absoluteString == "https://music.example.com")
         #expect(ServerAccount.normalizedURL(" http://10.0.0.5:4533/ ")?.absoluteString == "http://10.0.0.5:4533")

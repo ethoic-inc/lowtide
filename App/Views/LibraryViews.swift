@@ -7,7 +7,7 @@ struct LibraryView: View {
             NavigationLink { PlaylistsView() } label: { Label("Playlists", systemImage: "music.note.list") }
             NavigationLink { ArtistsView() } label: { Label("Artists", systemImage: "music.mic") }
             NavigationLink { AlbumsGrid(title: "Albums", type: .alphabeticalByName) } label: { Label("Albums", systemImage: "square.stack") }
-            NavigationLink { AlbumsGrid(title: "Favorites", type: .starred) } label: { Label("Favorites", systemImage: "star") }
+            NavigationLink { FavoritesView() } label: { Label("Favorites", systemImage: "heart") }
             NavigationLink { AlbumsGrid(title: "Recently Added", type: .newest) } label: { Label("Recently Added", systemImage: "clock") }
         }
         .font(.title3)

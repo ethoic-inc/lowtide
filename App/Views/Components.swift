@@ -84,6 +84,14 @@ struct SongRow: View {
                 }
             }
             Spacer(minLength: 8)
+            if model.favorites.contains(song) {
+                Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint)
+                    .accessibilityLabel("Favorite")
+            }
+            if model.downloads.isKept(song) {
+                Image(systemName: "arrow.down.circle.fill").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel("On this iPhone")
+            }
             if let duration = song.duration {
                 Text(formatTime(TimeInterval(duration)))
                     .font(.subheadline.monospacedDigit())
@@ -101,9 +109,21 @@ struct SongMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content.contextMenu {
+            HeartButton(isOn: model.favorites.contains(song)) { model.favorites.toggle(song) }
             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.player.playNext(song) }
             Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.player.addToQueue([song]) }
         }
+    }
+}
+
+/// Favorite / Remove from Favorites, for menus and toolbars.
+struct HeartButton: View {
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(isOn ? "Remove from Favorites" : "Favorite", systemImage: isOn ? "heart.fill" : "heart", action: action)
+            .sensoryFeedback(.impact(weight: .light), trigger: isOn)
     }
 }
 
