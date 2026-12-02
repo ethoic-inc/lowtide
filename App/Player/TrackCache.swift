@@ -27,8 +27,8 @@ actor TrackCache {
     func file(for song: Song, client: SubsonicClient, transcoded: Bool = false) async throws -> URL {
         let destination = localFile(for: song, transcoded: transcoded)
         let key = transcoded ? song.id + ".mp3" : song.id
-        if FileManager.default.fileExists(atPath: destination.path()) {
-            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path())
+        if FileManager.default.fileExists(atPath: destination.path(percentEncoded: false)) {
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path(percentEncoded: false))
             return destination
         }
         if let task = downloads[key] { return try await task.value }

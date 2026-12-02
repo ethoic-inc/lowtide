@@ -6,7 +6,7 @@ struct AlbumView: View {
     let album: Album
 
     var body: some View {
-        Loader(load: { try await model.api().album(id: album.id) ?? album }) { full in
+        Loader(load: { try await loadAlbum() }) { full in
             let songs = full.songs
             List {
                 Section {
@@ -36,6 +36,21 @@ struct AlbumView: View {
             .listStyle(.plain)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            let isOn = model.favorites.contains(album)
+            HeartButton(isOn: isOn) { model.favorites.toggle(album) }
+                .tint(isOn ? Color.accentColor : .primary)
+        }
+    }
+
+    /// From the server, or from the iPhone when the album is kept and there's no signal.
+    private func loadAlbum() async throws -> Album {
+        do {
+            return try await model.api().album(id: album.id) ?? album
+        } catch {
+            if let kept = model.downloads.album(id: album.id) { return kept }
+            throw error
+        }
     }
 }
 

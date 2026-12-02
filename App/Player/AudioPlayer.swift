@@ -15,6 +15,8 @@ import UIKit
 @Observable
 final class AudioPlayer {
     var client: SubsonicClient?
+    /// Songs kept on the device play from there, with or without a signal.
+    @ObservationIgnored var localFile: (String) -> URL? = { _ in nil }
     @ObservationIgnored weak var artwork: ArtworkCache?
 
     private(set) var queue = PlayQueue()
@@ -195,6 +197,7 @@ final class AudioPlayer {
 
     /// The original file if the device can decode it, otherwise an MP3 the server makes.
     private func open(_ song: Song) async throws -> AVAudioFile {
+        if let kept = localFile(song.id), let file = try? AVAudioFile(forReading: kept) { return file }
         guard let client else { throw SubsonicError.badResponse }
         let url = try await cache.file(for: song, client: client)
         if let file = try? AVAudioFile(forReading: url) { return file }

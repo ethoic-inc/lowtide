@@ -24,6 +24,7 @@ struct RootView: View {
 }
 
 struct MainTabs: View {
+    @Environment(AppModel.self) private var model
     @State private var showingNowPlaying = false
 
     var body: some View {
@@ -46,6 +47,14 @@ struct MainTabs: View {
         }
         .sheet(isPresented: $showingNowPlaying) {
             NowPlayingView()
+        }
+        .alert("Heart Not Saved", isPresented: Binding(
+            get: { model.favorites.errorMessage != nil },
+            set: { if !$0 { model.favorites.errorMessage = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(model.favorites.errorMessage ?? "")
         }
     }
 }

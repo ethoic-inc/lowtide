@@ -109,6 +109,46 @@ public struct SearchResults: Codable, Hashable, Sendable {
     }
 }
 
+/// Everything the user has hearted.
+public struct Starred: Codable, Hashable, Sendable {
+    public let song: [Song]?
+    public let album: [Album]?
+
+    public init(song: [Song]? = nil, album: [Album]? = nil) {
+        self.song = song; self.album = album
+    }
+
+    public static let empty = Starred()
+    public var songs: [Song] { song ?? [] }
+    public var albums: [Album] { album ?? [] }
+}
+
+public enum StarTarget: Hashable, Sendable {
+    case song(String), album(String)
+
+    var queryItem: URLQueryItem {
+        switch self {
+        case .song(let id): URLQueryItem(name: "id", value: id)
+        case .album(let id): URLQueryItem(name: "albumId", value: id)
+        }
+    }
+}
+
+/// What "Keep Favorites on This iPhone" holds: every hearted song and every
+/// song on a hearted album, each once.
+public enum OfflinePlan {
+    /// Album songs in track order first, then loose favorite songs.
+    public static func songs(favorites: [Song], albums: [Album]) -> [Song] {
+        var seen = Set<String>()
+        return (albums.flatMap(\.songs) + favorites).filter { seen.insert($0.id).inserted }
+    }
+
+    /// Files on the device that are no longer wanted.
+    public static func removals(onDevice: Set<String>, wanted: [Song]) -> Set<String> {
+        onDevice.subtracting(wanted.map(\.id))
+    }
+}
+
 /// Album list orderings supported by getAlbumList2.
 public enum AlbumListType: String, Sendable, CaseIterable {
     case newest, recent, frequent, random, starred

@@ -16,6 +16,10 @@ car.
   and other OpenSubsonic servers (Gonic, Airsonic-Advanced and others).
 - **Hi-fi playback.** Original files play untouched: FLAC and ALAC up to
   24-bit, with no transcoding. Songs play back to back with no gap.
+- **Hearts and Keep on This iPhone.** Heart songs and albums; the hearts live
+  on your server, so they match everywhere. Turn on Keep on This iPhone and
+  every favorite downloads as the original file and plays with no signal.
+  Unheart something and its download goes away.
 - **CarPlay.** Home, playlists, albums and Now Playing on your car's screen.
 - **Lock Screen and Control Center.** Play, pause, skip and scrub from anywhere.
 - **Private.** Your password stays in the Keychain on your phone. Lowtide signs

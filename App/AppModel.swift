@@ -11,11 +11,15 @@ final class AppModel {
     private(set) var client: SubsonicClient?
     let player = AudioPlayer()
     let artwork = ArtworkCache()
+    let favorites = Favorites()
+    let downloads = Downloads()
 
     var isSignedIn: Bool { client != nil }
 
     private init() {
         player.artwork = artwork
+        player.localFile = { [downloads] in downloads.file(for: $0) }
+        favorites.onChange = { [downloads] in downloads.scheduleSync(after: 2) }
         if let account = AccountStore.load() {
             connect(account)
         }
@@ -30,6 +34,7 @@ final class AppModel {
         try await SubsonicClient(account: account).ping()
         AccountStore.save(account)
         connect(account)
+        Task { await refresh() }
     }
 
     /// The signed-in client, for views that only appear while signed in.
@@ -44,6 +49,16 @@ final class AppModel {
         client = nil
         artwork.client = nil
         player.client = nil
+        favorites.client = nil
+        favorites.clear()
+        downloads.signOut()
+    }
+
+    /// On launch and each return to the app: catch up with hearts made elsewhere.
+    func refresh() async {
+        await favorites.refresh()
+        favorites.showKept(songs: downloads.manifest.songs, albums: downloads.manifest.albums)
+        downloads.scheduleSync()
     }
 
     private func connect(_ account: ServerAccount) {
@@ -51,6 +66,8 @@ final class AppModel {
         self.client = client
         artwork.client = client
         player.client = client
+        favorites.client = client
+        downloads.client = client
     }
 }
 
