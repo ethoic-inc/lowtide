@@ -48,6 +48,11 @@ _Updated 2026-12-04._
   Play, crisp outlined Shuffle, continuous corners throughout, filled
   category icons in Library. Reduce Motion drops the burst and the slide-up.
   Before/after shots: `docs/screenshots/visual-polish/`.
+- Now Playing takes its background from the album art: `ArtPalette` in
+  LowtideKit (tested) picks the cover's main hue, kept dark enough for white
+  text, and `App/Views/ArtBackground.swift` cross-fades it on song changes.
+  Tighter spacing gives the art the full width; the queue fades out above the
+  title. Shot: `docs/screenshots/now-playing-art/`.
 - The simulator sometimes has no audio output (CoreAudio "no system object");
   check playback on a real iPhone, ideally with a USB DAC for hi-res rates.
 

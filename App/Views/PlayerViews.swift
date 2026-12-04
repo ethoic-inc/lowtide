@@ -122,12 +122,19 @@ struct NowPlayingView: View {
 
     var body: some View {
         let player = model.player
-        VStack(spacing: Theme.xl) {
+        VStack(spacing: 0) {
             Capsule().fill(Theme.moonlight.opacity(0.35)).frame(width: 40, height: 5).padding(.top, Theme.s)
                 .accessibilityHidden(true)
 
             if showingQueue {
                 QueueList()
+                    .padding(.top, Theme.l)
+                    // Rows fade out above the title instead of being cut off.
+                    .mask {
+                        LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .padding(.bottom, Theme.l)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else {
                 Spacer(minLength: 0)
@@ -147,13 +154,15 @@ struct NowPlayingView: View {
                 .animation(.spring(duration: 0.55, bounce: 0.22), value: player.isPlaying)
                 .animation(Motion.swap, value: player.current?.id)
                 .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                .padding(.vertical, Theme.xl)
                 Spacer(minLength: 0)
             }
 
             VStack(alignment: .leading, spacing: Theme.xs) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(player.current?.title ?? "Not Playing")
-                        .font(.title2.bold())
+                        .font(.system(size: 24, weight: .bold))
+                        .tracking(-0.3)
                         .lineLimit(1)
                         .contentTransition(.opacity)
                         .animation(Motion.swap, value: player.current?.id)
@@ -166,8 +175,8 @@ struct NowPlayingView: View {
                     }
                 }
                 Text(player.current?.artist ?? " ")
-                    .font(.title3)
-                    .foregroundStyle(Theme.moonlight.opacity(0.7))
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Theme.moonlight.opacity(0.62))
                     .lineLimit(1)
                 if let song = player.current {
                     HStack(spacing: Theme.s) {
@@ -186,6 +195,7 @@ struct NowPlayingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Scrubber(time: player.currentTime, duration: player.duration) { player.seek(to: $0) }
+                .padding(.top, Theme.xl)
 
             HStack {
                 Spacer()
@@ -230,8 +240,10 @@ struct NowPlayingView: View {
                 Spacer()
             }
             .disabled(player.current == nil)
+            .padding(.top, Theme.m)
 
             VolumeSlider().frame(height: 34).tint(Theme.moonlight)
+                .padding(.top, Theme.m)
 
             HStack {
                 ModeButton(systemImage: "shuffle", isOn: player.queue.isShuffled, label: "Shuffle") {
@@ -251,22 +263,12 @@ struct NowPlayingView: View {
                     withAnimation(Motion.swap) { showingQueue.toggle() }
                 }
             }
+            .padding(.top, Theme.s)
             .padding(.bottom, Theme.s)
         }
         .foregroundStyle(Theme.moonlight)
         .padding(.horizontal, Theme.xxl - 4)
-        .background {
-            ZStack {
-                Theme.nightGradient
-                CoverArt(id: player.current?.coverArt, size: 900, cornerRadius: 0)
-                    .scaledToFill()
-                    .blur(radius: 90)
-                    .opacity(0.35)
-                // Keeps text on light artwork readable.
-                LinearGradient(colors: [.clear, Theme.night.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-            }
-            .ignoresSafeArea()
-        }
+        .background { ArtBackground(coverArt: player.current?.coverArt).ignoresSafeArea() }
         .presentationDragIndicator(.hidden)
     }
 }
