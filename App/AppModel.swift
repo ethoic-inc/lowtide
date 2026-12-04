@@ -13,6 +13,9 @@ final class AppModel {
     let artwork = ArtworkCache()
     let favorites = Favorites()
     let downloads = Downloads()
+    let radio = RadioPlayer()
+    let radioLibrary = RadioLibrary()
+    let radioArtwork = RadioArtwork()
 
     var isSignedIn: Bool { client != nil }
 
@@ -20,6 +23,11 @@ final class AppModel {
         player.artwork = artwork
         player.localFile = { [downloads] in downloads.file(for: $0) }
         favorites.onChange = { [downloads] in downloads.scheduleSync(after: 2) }
+        // Radio: one player at a time, and plays are counted with the directory.
+        player.liveStream = radio
+        radio.artwork = radioArtwork
+        radio.willStart = { [player] in if player.current != nil { player.stop() } }
+        radio.countClick = { [directory = radioLibrary.directory] uuid in Task { await directory.countClick(uuid: uuid) } }
         if let account = AccountStore.load() {
             connect(account)
         }
@@ -45,6 +53,8 @@ final class AppModel {
 
     func signOut() {
         player.stop()
+        radio.stop()
+        radioLibrary.signOut()
         AccountStore.clear()
         client = nil
         artwork.client = nil
@@ -57,6 +67,7 @@ final class AppModel {
     /// On launch and each return to the app: catch up with hearts made elsewhere.
     func refresh() async {
         await favorites.refresh()
+        await radioLibrary.refresh()
         favorites.showKept(songs: downloads.manifest.songs, albums: downloads.manifest.albums)
         downloads.scheduleSync()
     }
@@ -68,6 +79,7 @@ final class AppModel {
         player.client = client
         favorites.client = client
         downloads.client = client
+        radioLibrary.client = client
     }
 }
 

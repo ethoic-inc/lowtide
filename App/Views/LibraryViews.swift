@@ -11,6 +11,8 @@ struct LibraryView: View {
                 category("Artists", "music.mic") { ArtistsView() }
                 category("Albums", "square.stack") { AlbumsGrid(title: "Albums", type: .alphabeticalByName) }
                 category("Favorites", "heart") { FavoritesView() }
+                // Radio hook: internet radio lives in App/Radio/.
+                category("Radio", "dot.radiowaves.left.and.right") { RadioView() }
             }
             if model.downloads.keepFavorites {
                 Section {

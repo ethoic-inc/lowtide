@@ -22,6 +22,8 @@ final class AudioPlayer {
     /// Songs kept on the device play from there, with or without a signal.
     @ObservationIgnored var localFile: (String) -> URL? = { _ in nil }
     @ObservationIgnored weak var artwork: ArtworkCache?
+    // Radio hook: the live-stream player. Music starting stops it; remote play/pause goes to it while it's on.
+    @ObservationIgnored weak var liveStream: RadioPlayer?
 
     private(set) var queue = PlayQueue()
     private(set) var isPlaying = false
@@ -112,6 +114,7 @@ final class AudioPlayer {
 
     func resume() {
         guard current != nil else { return }
+        handOffFromRadio()
         guard currentFile != nil else { start(at: currentTime); return }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
@@ -176,6 +179,7 @@ final class AudioPlayer {
 
     /// Downloads (or finds) the current song and starts it at `seconds`.
     private func start(at seconds: TimeInterval) {
+        handOffFromRadio()
         generation += 1
         let gen = generation
         node.stop()
@@ -500,6 +504,13 @@ final class AudioPlayer {
 
     // MARK: Lock screen, Control Center, CarPlay
 
+    /// Radio hook: music is starting, so a playing station stops and gives back the controls.
+    private func handOffFromRadio() {
+        guard let radio = liveStream, radio.isActive else { return }
+        radio.stop()
+        RadioPlayer.restoreMusicCommands()
+    }
+
     private func setUpRemoteCommands() {
         let commands = MPRemoteCommandCenter.shared()
         func on(_ command: MPRemoteCommand, _ action: @escaping @MainActor (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) {
@@ -508,12 +519,29 @@ final class AudioPlayer {
                 return MainActor.assumeIsolated { action(event) }
             }
         }
-        on(commands.playCommand) { [weak self] _ in self?.resume(); return .success }
-        on(commands.pauseCommand) { [weak self] _ in self?.pause(); return .success }
-        on(commands.togglePlayPauseCommand) { [weak self] _ in self?.togglePlayPause(); return .success }
-        on(commands.nextTrackCommand) { [weak self] _ in self?.next(); return .success }
-        on(commands.previousTrackCommand) { [weak self] _ in self?.previous(); return .success }
+        // Radio hook: while a station is on, play/pause drive it and skips/seeks do nothing.
+        on(commands.playCommand) { [weak self] _ in
+            if let radio = self?.liveStream, radio.isActive { radio.resume() } else { self?.resume() }
+            return .success
+        }
+        on(commands.pauseCommand) { [weak self] _ in
+            if let radio = self?.liveStream, radio.isActive { radio.pause() } else { self?.pause() }
+            return .success
+        }
+        on(commands.togglePlayPauseCommand) { [weak self] _ in
+            if let radio = self?.liveStream, radio.isActive { radio.togglePlayPause() } else { self?.togglePlayPause() }
+            return .success
+        }
+        on(commands.nextTrackCommand) { [weak self] _ in
+            guard self?.liveStream?.isActive != true else { return .commandFailed }
+            self?.next(); return .success
+        }
+        on(commands.previousTrackCommand) { [weak self] _ in
+            guard self?.liveStream?.isActive != true else { return .commandFailed }
+            self?.previous(); return .success
+        }
         on(commands.changePlaybackPositionCommand) { [weak self] event in
+            guard self?.liveStream?.isActive != true else { return .commandFailed }
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             self?.seek(to: event.positionTime)
             return .success
