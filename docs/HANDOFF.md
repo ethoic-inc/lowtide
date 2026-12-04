@@ -3,7 +3,7 @@
 _Updated 2026-12-04._
 
 ## State
-- 0.1.0 (2), the first build with CarPlay, is on TestFlight as "Lowtide Music" (the plain name was taken;
+- 0.1.0 (3), with the redesign and internet radio, is on TestFlight as "Lowtide Music" (the plain name was taken;
   the home-screen name stays Lowtide), Testing in the internal group
   "Jake's iPhone". Not on the App Store.
 - Works in the simulator against demo.navidrome.org: sign-in, Home shelves,
