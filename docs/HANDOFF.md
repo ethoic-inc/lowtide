@@ -3,9 +3,14 @@
 _Updated 2026-12-04._
 
 ## State
-- 0.1.0 (3), with the redesign and internet radio, is on TestFlight as "Lowtide Music" (the plain name was taken;
+- 0.1.0 (4), with the redesign, internet radio, visual polish and the
+  album-art Now Playing, is on TestFlight as "Lowtide Music" (the plain name was taken;
   the home-screen name stays Lowtide), Testing in the internal group
   "Jake's iPhone". Not on the App Store.
+- TestFlight upload: archive, export with manual signing (Apple Distribution
+  cert, "Lowtide App Store" profile), then `altool --upload-app` with the App Manager API
+  key the Stratumus TestFlight script uses (it can't cloud-sign, so automatic
+  export fails).
 - Works in the simulator against demo.navidrome.org: sign-in, Home shelves,
   Library (playlists, artists, albums, favorites, recently added), search,
   album and playlist pages, playback with gapless queue, Now Playing, queue,
