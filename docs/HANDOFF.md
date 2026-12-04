@@ -3,7 +3,9 @@
 _Updated 2026-12-04._
 
 ## State
-- 0.1.0, first build. Not on TestFlight or the App Store.
+- 0.1.0 (2), the first build with CarPlay, is on TestFlight as "Lowtide Music" (the plain name was taken;
+  the home-screen name stays Lowtide), Testing in the internal group
+  "Jake's iPhone". Not on the App Store.
 - Works in the simulator against demo.navidrome.org: sign-in, Home shelves,
   Library (playlists, artists, albums, favorites, recently added), search,
   album and playlist pages, playback with gapless queue, Now Playing, queue,
@@ -23,9 +25,8 @@ _Updated 2026-12-04._
   check playback on a real iPhone, ideally with a USB DAC for hi-res rates.
 
 ## Blockers
-- CarPlay on a real device needs Apple's CarPlay audio entitlement for
-  com.ethoic.lowtide (request at developer.apple.com/contact/carplay). The
-  device entitlements file stays empty until it's granted.
+- None. Apple granted the CarPlay audio entitlement (2026-12-04); it's on the
+  App ID, the App Store profile and Config/Lowtide.entitlements.
 
 ## Next
 - Progressive streaming so the first song starts before its file finishes
