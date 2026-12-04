@@ -29,7 +29,7 @@ struct AlbumView: View {
                         Button { model.player.play(songs, startAt: index) } label: {
                             SongRow(song: song, number: song.track ?? index + 1)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.row)
                         .songMenu(song)
                     }
                 }
@@ -44,9 +44,10 @@ struct AlbumView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openArtist) { ArtistView(artist: $0) }
         .toolbar {
-            let isOn = model.favorites.contains(album)
-            HeartButton(isOn: isOn) { model.favorites.toggle(album) }
-                .tint(isOn ? Color.accentColor : .primary)
+            ToolbarItem(placement: .topBarTrailing) {
+                let isOn = model.favorites.contains(album)
+                FavoriteButton(isOn: isOn, size: 19, onColor: Theme.amberDeep) { model.favorites.toggle(album) }
+            }
         }
     }
 
@@ -85,7 +86,7 @@ struct PlaylistView: View {
                         Button { model.player.play(songs, startAt: index) } label: {
                             SongRow(song: song, showsArtwork: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.row)
                         .songMenu(song)
                     }
                 }
@@ -117,7 +118,8 @@ struct CollectionHeader: View {
         VStack(spacing: Theme.s) {
             CoverArt(id: coverArt, size: 600, cornerRadius: Theme.card)
                 .frame(maxWidth: 264)
-                .shadow(color: Theme.night.opacity(0.25), radius: 18, y: 10)
+                .shadow(color: Theme.night.opacity(0.3), radius: 22, y: 14)
+                .rise(0)
                 .padding(.top, Theme.s)
                 .padding(.bottom, Theme.s)
             Text(title)
@@ -132,7 +134,7 @@ struct CollectionHeader: View {
                     }
                     .font(.title3.weight(.medium))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .foregroundStyle(.tint)
                 .accessibilityHint("Opens the artist")
             } else if let artistName {

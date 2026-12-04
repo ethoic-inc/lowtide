@@ -6,6 +6,7 @@ import SwiftUI
 struct MiniPlayer: View {
     @Environment(AppModel.self) private var model
     @State private var shuffling = false
+    @State private var nextTaps = 0
 
     var body: some View {
         let player = model.player
@@ -13,6 +14,8 @@ struct MiniPlayer: View {
             HStack(spacing: Theme.m) {
                 CoverArt(id: song.coverArt, size: 120, cornerRadius: Theme.rowArt)
                     .frame(width: 32)
+                    .id(song.id)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song.title)
                         .font(.subheadline.weight(.semibold))
@@ -23,6 +26,8 @@ struct MiniPlayer: View {
                         Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
+                .id(song.id)
+                .transition(.opacity.combined(with: .offset(y: 6)))
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Opens Now Playing")
                 Spacer(minLength: Theme.xs)
@@ -32,18 +37,27 @@ struct MiniPlayer: View {
                     } else {
                         Button { player.togglePlayPause() } label: {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 18, weight: .semibold))
                                 .contentTransition(.symbolEffect(.replace))
                         }
+                        .buttonStyle(.transport(diameter: 38))
                         .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
                     }
                 }
-                .frame(width: 36, height: 36)
-                Button { player.next() } label: {
-                    Image(systemName: "forward.fill").frame(width: 36, height: 36)
+                .frame(width: 38, height: 38)
+                Button {
+                    nextTaps += 1
+                    player.next()
+                } label: {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .symbolEffect(.bounce.byLayer, value: nextTaps)
                 }
+                .buttonStyle(.transport(diameter: 38))
                 .accessibilityLabel("Next")
             }
-            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
+            .animation(Motion.swap, value: song.id)
             .padding(.horizontal, Theme.m)
             .overlay(alignment: .bottom) {
                 ProgressLine(fraction: player.duration > 0 ? player.currentTime / player.duration : 0)
@@ -64,10 +78,10 @@ struct MiniPlayer: View {
             } label: {
                 HStack(spacing: Theme.m) {
                     Image(systemName: "shuffle")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.bold))
                         .frame(width: 32, height: 32)
-                        .background(.tint.opacity(0.16), in: .circle)
-                        .foregroundStyle(.tint)
+                        .background(Theme.amberFill, in: .circle)
+                        .foregroundStyle(Theme.night)
                     Text("Shuffle Everything").font(.subheadline.weight(.semibold))
                     Spacer()
                     if shuffling { ProgressView() }
@@ -75,7 +89,8 @@ struct MiniPlayer: View {
                 .padding(.horizontal, Theme.m)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: shuffling) { _, now in now }
             .disabled(shuffling)
             .accessibilityHint("Plays a random mix from your library")
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -102,6 +117,8 @@ private struct ProgressLine: View {
 struct NowPlayingView: View {
     @Environment(AppModel.self) private var model
     @State private var showingQueue = false
+    @State private var previousTaps = 0
+    @State private var nextTaps = 0
 
     var body: some View {
         let player = model.player
@@ -111,12 +128,25 @@ struct NowPlayingView: View {
 
             if showingQueue {
                 QueueList()
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else {
                 Spacer(minLength: 0)
-                CoverArt(id: player.current?.coverArt, size: 900, cornerRadius: Theme.card)
-                    .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                    .scaleEffect(player.isPlaying ? 1 : 0.9)
-                    .animation(.spring(duration: 0.5, bounce: 0.15), value: player.isPlaying)
+                ZStack {
+                    CoverArt(id: player.current?.coverArt, size: 900, cornerRadius: Theme.card)
+                        .id(player.current?.id)
+                        .transition(.asymmetric(insertion: .scale(scale: 0.92).combined(with: .opacity),
+                                                removal: .opacity))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.card, style: .continuous)
+                        .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(player.isPlaying ? 0.45 : 0.25),
+                        radius: player.isPlaying ? 30 : 14, y: player.isPlaying ? 16 : 8)
+                .scaleEffect(player.isPlaying ? 1 : 0.88)
+                .animation(.spring(duration: 0.55, bounce: 0.22), value: player.isPlaying)
+                .animation(Motion.swap, value: player.current?.id)
+                .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 Spacer(minLength: 0)
             }
 
@@ -125,14 +155,14 @@ struct NowPlayingView: View {
                     Text(player.current?.title ?? "Not Playing")
                         .font(.title2.bold())
                         .lineLimit(1)
+                        .contentTransition(.opacity)
+                        .animation(Motion.swap, value: player.current?.id)
                     Spacer(minLength: Theme.s)
                     if let song = player.current {
                         let isOn = model.favorites.contains(song)
-                        HeartButton(isOn: isOn) { model.favorites.toggle(song) }
-                            .labelStyle(.iconOnly)
-                            .font(.title2)
-                            .foregroundStyle(isOn ? Theme.amber : Theme.moonlight.opacity(0.75))
-                            .symbolEffect(.bounce, value: isOn)
+                        FavoriteButton(isOn: isOn, size: 24, onColor: Theme.amber,
+                                       offColor: Theme.moonlight.opacity(0.75)) { model.favorites.toggle(song) }
+                            .padding(.trailing, -10)
                     }
                 }
                 Text(player.current?.artist ?? " ")
@@ -159,30 +189,46 @@ struct NowPlayingView: View {
 
             HStack {
                 Spacer()
-                Button { player.previous() } label: {
-                    Image(systemName: "backward.fill").frame(width: 56, height: 56)
+                Button {
+                    previousTaps += 1
+                    player.previous()
+                } label: {
+                    Image(systemName: "backward.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .symbolEffect(.bounce.byLayer.down, value: previousTaps)
                 }
+                .buttonStyle(.transport(diameter: 60))
                 .accessibilityLabel("Previous")
                 Spacer()
                 Button { player.togglePlayPause() } label: {
                     ZStack {
-                        Circle().fill(Theme.amber)
+                        Circle().fill(Theme.amberFill)
+                            .overlay { Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1).blendMode(.overlay) }
+                            .shadow(color: Theme.amber.opacity(player.isPlaying ? 0.5 : 0.25), radius: player.isPlaying ? 18 : 8, y: 6)
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 32, weight: .semibold))
+                            .font(.system(size: 30, weight: .bold))
                             .foregroundStyle(Theme.night)
-                            .contentTransition(.symbolEffect(.replace))
+                            .offset(x: player.isPlaying ? 0 : 2) // optical centering for the triangle
+                            .contentTransition(.symbolEffect(.replace.downUp))
                     }
                     .frame(width: 76, height: 76)
+                    .animation(Motion.swap, value: player.isPlaying)
                 }
+                .buttonStyle(.transport(diameter: 76, highlight: Theme.amber))
                 .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
                 Spacer()
-                Button { player.next() } label: {
-                    Image(systemName: "forward.fill").frame(width: 56, height: 56)
+                Button {
+                    nextTaps += 1
+                    player.next()
+                } label: {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .symbolEffect(.bounce.byLayer.down, value: nextTaps)
                 }
+                .buttonStyle(.transport(diameter: 60))
                 .accessibilityLabel("Next")
                 Spacer()
             }
-            .font(.system(size: 30))
             .disabled(player.current == nil)
 
             VolumeSlider().frame(height: 34).tint(Theme.moonlight)
@@ -202,12 +248,11 @@ struct NowPlayingView: View {
                 }
                 Spacer()
                 ModeButton(systemImage: "list.bullet", isOn: showingQueue, label: "Queue") {
-                    withAnimation(.snappy) { showingQueue.toggle() }
+                    withAnimation(Motion.swap) { showingQueue.toggle() }
                 }
             }
             .padding(.bottom, Theme.s)
         }
-        .buttonStyle(.plain)
         .foregroundStyle(Theme.moonlight)
         .padding(.horizontal, Theme.xxl - 4)
         .background {
@@ -238,14 +283,22 @@ private struct ModeButton: View {
             Image(systemName: systemImage)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(isOn ? Theme.night : Theme.moonlight.opacity(0.8))
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: isOn)
                 .frame(width: 44, height: 32)
-                .background(isOn ? AnyShapeStyle(Theme.moonlight) : AnyShapeStyle(.clear), in: .capsule)
+                .background {
+                    Capsule().fill(Theme.moonlight)
+                        .scaleEffect(isOn ? 1 : 0.4)
+                        .opacity(isOn ? 1 : 0)
+                }
                 .frame(height: 44)
                 .contentShape(.rect)
         }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "On" : "Off")
-        .animation(.snappy(duration: 0.2), value: isOn)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isOn)
     }
 }
 
@@ -282,6 +335,7 @@ struct Scrubber: View {
             }
             .frame(height: 24)
             .animation(.snappy(duration: 0.2), value: dragging == nil)
+            .sensoryFeedback(.selection, trigger: dragging == nil)
             HStack {
                 Text(formatTime(shown))
                 Spacer()
@@ -354,7 +408,7 @@ struct QueueList: View {
             .foregroundStyle(Theme.moonlight)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .listRowBackground(Color.clear)
         .listRowSeparatorTint(Theme.moonlight.opacity(0.12))
         .accessibilityLabel([song.title, song.artist].compactMap { $0 }.joined(separator: ", "))

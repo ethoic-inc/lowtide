@@ -41,6 +41,13 @@ _Updated 2026-12-04._
   retried, and only three answers without titles in a row stop it. HLS
   stations use AVPlayer's own metadata. Checked in the simulator with SomaFM
   Groove Salad: plays, title matches the stream.
+- Visual polish (branch `claude/visual-polish`, in review): motion and
+  feel in `App/Views/Motion.swift`. Buttons dip and spring back, transport
+  buttons bloom and give a light tap, hearts pop with a ring and sparks and a
+  firmer tap, shelves fade up in order, song changes cross-fade. Lit amber
+  Play, crisp outlined Shuffle, continuous corners throughout, filled
+  category icons in Library. Reduce Motion drops the burst and the slide-up.
+  Before/after shots: `docs/screenshots/visual-polish/`.
 - The simulator sometimes has no audio output (CoreAudio "no system object");
   check playback on a real iPhone, ideally with a USB DAC for hi-res rates.
 

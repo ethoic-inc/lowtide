@@ -19,6 +19,7 @@ struct CoverArt: View {
             .overlay {
                 if let image = image ?? model.artwork.cachedAny(id, preferring: size) {
                     Image(uiImage: image).resizable().scaledToFill()
+                        .transition(.opacity)
                 } else {
                     Image(systemName: "music.note")
                         .font(.title2)
@@ -26,12 +27,13 @@ struct CoverArt: View {
                 }
             }
             .aspectRatio(1, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: cornerRadius))
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5)
             }
             .task(id: id) {
-                image = await model.artwork.image(id, size: size)
+                let loaded = await model.artwork.image(id, size: size)
+                withAnimation(.easeOut(duration: 0.25)) { image = loaded }
             }
             .accessibilityHidden(true)
     }
@@ -78,8 +80,11 @@ struct SongRow: View {
                     .frame(width: Theme.rowArtSize)
                     .overlay {
                         if isCurrent {
-                            RoundedRectangle(cornerRadius: Theme.rowArt).fill(.black.opacity(0.45))
-                            PlayingIndicator(isPlaying: player.isPlaying).foregroundStyle(Theme.amber)
+                            ZStack {
+                                RoundedRectangle(cornerRadius: Theme.rowArt, style: .continuous).fill(.black.opacity(0.45))
+                                PlayingIndicator(isPlaying: player.isPlaying).foregroundStyle(Theme.amber)
+                            }
+                            .transition(.opacity)
                         }
                     }
             } else if let number {
@@ -106,10 +111,12 @@ struct SongRow: View {
             Spacer(minLength: Theme.s)
             HStack(spacing: Theme.s) {
                 if showsHeart, isFavorite {
-                    Image(systemName: "heart.fill").foregroundStyle(.tint)
+                    Image(systemName: "heart.fill").foregroundStyle(Theme.amberDeep)
+                        .transition(.scale(scale: 0.2).combined(with: .opacity))
                 }
                 if isKept {
                     Image(systemName: "arrow.down.circle.fill").foregroundStyle(.secondary)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
                 }
                 if let duration = song.duration {
                     Text(formatTime(TimeInterval(duration))).monospacedDigit().foregroundStyle(.secondary)
@@ -119,6 +126,9 @@ struct SongRow: View {
         }
         .padding(.vertical, 2)
         .contentShape(.rect)
+        .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isFavorite)
+        .animation(Motion.swap, value: isCurrent)
+        .animation(Motion.swap, value: isKept)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText(isCurrent: isCurrent, isFavorite: isFavorite, isKept: isKept))
         .accessibilityAddTraits(.isButton)
@@ -157,7 +167,7 @@ struct SongMenu: ViewModifier {
                 Button(isOn ? "Remove from Favorites" : "Favorite", systemImage: isOn ? "heart.slash" : "heart") {
                     model.favorites.toggle(song)
                 }
-                .tint(isOn ? .gray : Theme.sea)
+                .tint(isOn ? .gray : Theme.amberDeep)
             }
     }
 }
@@ -185,6 +195,7 @@ struct AlbumTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.xs) {
             CoverArt(id: album.coverArt, size: 300)
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
                 .padding(.bottom, Theme.xs)
             Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(1)
             Text(album.artist ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)

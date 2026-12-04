@@ -34,8 +34,7 @@ struct FavoritesView: View {
                         LazyHStack(alignment: .top, spacing: Theme.m) {
                             ForEach(favorites.albums) { album in
                                 // A List row swallows NavigationLinks nested in a scroller, so tiles are buttons.
-                                Button { openAlbum = album } label: { AlbumTile(album: album).frame(width: 140) }
-                                    .buttonStyle(.plain)
+                                Button { openAlbum = album } label: { AlbumTile(album: album).frame(width: 140) }.buttonStyle(.pressable)
                             }
                         }
                         .scrollTargetLayout()
@@ -54,7 +53,7 @@ struct FavoritesView: View {
                         Button { model.player.play(favorites.songs, startAt: index) } label: {
                             SongRow(song: song, showsArtwork: true, showsHeart: false)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.row)
                         .songMenu(song)
                     }
                 } header: { sectionTitle("Songs") }
@@ -126,7 +125,7 @@ private struct KeepCard: View {
             }
         }
         .padding(Theme.l)
-        .background(.fill.quinary, in: .rect(cornerRadius: Theme.card))
+        .background(.fill.quinary, in: .rect(cornerRadius: Theme.card, style: .continuous))
     }
 }
 

@@ -9,8 +9,8 @@ struct LibraryView: View {
             Section {
                 category("Playlists", "music.note.list") { PlaylistsView() }
                 category("Artists", "music.mic") { ArtistsView() }
-                category("Albums", "square.stack") { AlbumsGrid(title: "Albums", type: .alphabeticalByName) }
-                category("Favorites", "heart") { FavoritesView() }
+                category("Albums", "square.stack.fill") { AlbumsGrid(title: "Albums", type: .alphabeticalByName) }
+                category("Favorites", "heart.fill", warm: true) { FavoritesView() }
                 // Radio hook: internet radio lives in App/Radio/.
                 category("Radio", "dot.radiowaves.left.and.right") { RadioView() }
             }
@@ -43,16 +43,22 @@ struct LibraryView: View {
         .toolbar { AccountMenu() }
     }
 
-    private func category<Destination: View>(_ title: String, _ icon: String, @ViewBuilder destination: @escaping () -> Destination) -> some View {
+    /// A filled tile icon, like Settings: teal, or amber for Favorites.
+    private func category<Destination: View>(_ title: String, _ icon: String, warm: Bool = false, @ViewBuilder destination: @escaping () -> Destination) -> some View {
         NavigationLink { destination() } label: {
             Label {
                 Text(title).font(.body.weight(.medium))
             } icon: {
                 Image(systemName: icon)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.tint)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(warm ? Theme.night : Theme.moonlight)
                     .frame(width: 32, height: 32)
-                    .background(.tint.opacity(0.14), in: .rect(cornerRadius: Theme.s))
+                    .background(warm ? AnyShapeStyle(Theme.amberFill) : AnyShapeStyle(Theme.seaFill),
+                                in: .rect(cornerRadius: 8, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
+                    }
             }
         }
         .padding(.vertical, 2)
@@ -69,8 +75,7 @@ private struct RecentlyAddedGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.m)], spacing: Theme.l) {
             ForEach(albums) { album in
                 // A List row swallows nested NavigationLinks, so tiles are buttons.
-                Button { openAlbum = album } label: { AlbumTile(album: album) }
-                    .buttonStyle(.plain)
+                Button { openAlbum = album } label: { AlbumTile(album: album) }.buttonStyle(.pressable)
             }
         }
         .frame(minHeight: albums.isEmpty ? 120 : 0)
@@ -95,8 +100,7 @@ struct AlbumsGrid: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.m)], spacing: Theme.l) {
                 ForEach(albums) { album in
-                    NavigationLink(value: album) { AlbumTile(album: album) }
-                        .buttonStyle(.plain)
+                    NavigationLink(value: album) { AlbumTile(album: album) }.buttonStyle(.pressable)
                         .onAppear { if album.id == albums.last?.id { Task { await loadMore() } } }
                 }
             }
@@ -206,7 +210,7 @@ struct ArtistView: View {
                         .frame(maxWidth: 240)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.m)], spacing: Theme.l) {
                         ForEach(albums.sorted { ($0.year ?? 0) > ($1.year ?? 0) }) { album in
-                            NavigationLink(value: album) { AlbumTile(album: album) }.buttonStyle(.plain)
+                            NavigationLink(value: album) { AlbumTile(album: album) }.buttonStyle(.pressable)
                         }
                     }
                     .padding(.top, Theme.s)

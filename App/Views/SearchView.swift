@@ -35,7 +35,7 @@ struct SearchView: View {
                         Button { model.player.play(songs, startAt: index) } label: {
                             SongRow(song: song, showsArtwork: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.row)
                         .songMenu(song)
                     }
                 } header: { sectionTitle("Songs") }
