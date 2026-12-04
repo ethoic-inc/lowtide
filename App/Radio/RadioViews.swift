@@ -162,8 +162,16 @@ struct StationRow: View {
                     StationArtwork(station: station, size: Theme.rowArtSize)
                         .overlay {
                             if isCurrent {
-                                RoundedRectangle(cornerRadius: Theme.rowArt).fill(.black.opacity(0.45))
-                                PlayingIndicator(isPlaying: radio.isPlaying).foregroundStyle(Theme.amber)
+                                // Station logos are often dark or busy: a deeper scrim and a
+                                // heavier mark keep "what's playing" readable on any of them.
+                                // The bars breathe at full strength instead of PlayingIndicator's
+                                // variable color, which fades them to nearly nothing mid-cycle.
+                                RoundedRectangle(cornerRadius: Theme.rowArt).fill(Theme.night.opacity(0.72))
+                                Image(systemName: "waveform")
+                                    .font(.title3.weight(.bold))
+                                    .foregroundStyle(Theme.amber)
+                                    .symbolEffect(.breathe.plain.byLayer, isActive: radio.isPlaying)
+                                    .accessibilityLabel(radio.isPlaying ? "Playing" : "Paused")
                             }
                         }
                     VStack(alignment: .leading, spacing: 2) {
