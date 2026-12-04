@@ -40,13 +40,16 @@ struct MainTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .modifier(MiniPlayerAccessory(isPlaying: model.player.current != nil) {
-            MiniPlayer()
+        // Radio hook: a playing station gets its own mini player and Now Playing.
+        .modifier(MiniPlayerAccessory(isPlaying: model.player.current != nil || model.radio.isActive) {
+            Group {
+                if model.radio.isActive { RadioMiniPlayer() } else { MiniPlayer() }
+            }
                 .contentShape(.rect)
-                .onTapGesture { if model.player.current != nil { showingNowPlaying = true } }
+                .onTapGesture { if model.player.current != nil || model.radio.isActive { showingNowPlaying = true } }
         })
         .sheet(isPresented: $showingNowPlaying) {
-            NowPlayingView()
+            if model.radio.isActive { RadioNowPlayingView() } else { NowPlayingView() }
         }
         .alert("Heart Not Saved", isPresented: Binding(
             get: { model.favorites.errorMessage != nil },

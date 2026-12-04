@@ -21,13 +21,26 @@ _Updated 2026-12-04._
   to a server conversion, the engine is rebuilt after an iOS audio reset, and
   the next two songs are prefetched. Now Playing says whether the device plays
   the file at its own sample rate ("Plays at 96 kHz, untouched").
-- UI polish (branch `claude/ui-polish`, in review): one look from the icon,
+- UI polish (merged, #6): one look from the icon,
   night-teal surfaces and amber for Play and what's playing, set in
   `App/Views/Theme.swift` (spacing, radii, button styles). Branded sign-in,
   See All on Home shelves, play from a long press on any album, swipe for Play
   Next or heart, artist pages, Play/Shuffle for favorites, calmer Now Playing
   with a custom scrubber, Up Next sections, search that focuses and never
   flashes "No Results". Before/after shots: `docs/screenshots/ui-polish/`.
+- Internet radio (branch `claude/radio-65fc5e`, in review): Library > Radio
+  has Saved, Popular near you, Genres and search from Radio Browser (mirrors
+  found by DNS, random pick, failover; User-Agent `Lowtide/<version>`). Hearts
+  save stations to the server's internet radio list; non-admin accounts keep
+  them on the phone with a quiet notice. Stations play on a separate AVPlayer
+  (`App/Radio/RadioPlayer.swift`); radio and the music queue stop each other.
+  Now Playing, the Lock Screen (live, no scrubber) and CarPlay (Radio tab:
+  Saved, Popular, Genres) show the song the station names. Song titles come
+  from a small side request every 20 s (one ICY metadata block, about one
+  metaint of audio); a refused check (stream hosts rate-limit with 403) is
+  retried, and only three answers without titles in a row stop it. HLS
+  stations use AVPlayer's own metadata. Checked in the simulator with SomaFM
+  Groove Salad: plays, title matches the stream.
 - The simulator sometimes has no audio output (CoreAudio "no system object");
   check playback on a real iPhone, ideally with a USB DAC for hi-res rates.
 
@@ -43,4 +56,14 @@ _Updated 2026-12-04._
   big first syncs need to finish overnight.
 - Keeping playlists offline, lyrics
   (OpenSubsonic `getLyricsBySongId`), iPad and Mac layouts.
-- Check Now Playing eligibility and CarPlay on a real iPhone.
+- Check Now Playing eligibility and CarPlay on a real iPhone, including the
+  Radio tab: this Xcode's Device Hub has its CarPlay window menu disabled, so
+  the Radio tab has no screenshot yet.
+- Radio: plain-http-only stations don't play. Streams try https first, which
+  most hosts serve; `NSAllowsArbitraryLoadsForMedia` doesn't cover AVPlayer
+  here. Info.plist also has `NSAllowsLocalNetworking`, which makes iOS ignore
+  its `NSAllowsArbitraryLoads` (pre-existing); decide whether that's wanted.
+- Radio: CarPlay Now Playing still shows shuffle and repeat while a station
+  plays.
+- Radio: after the UI redesign merges, rebase and move the radio screens onto
+  its components.

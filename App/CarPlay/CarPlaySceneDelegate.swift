@@ -6,6 +6,7 @@ import UIKit
 /// Playlists tab. Playback goes through the same AudioPlayer as the phone.
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     private var interfaceController: CPInterfaceController?
+    private var radio: RadioCarPlay? // Radio hook
     private var model: AppModel { AppModel.shared }
 
     func templateApplicationScene(
@@ -49,7 +50,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         playlists.tabImage = UIImage(systemName: "music.note.list")
         playlists.emptyViewSubtitleVariants = ["Loading…"]
 
-        let tabs = CPTabBarTemplate(templates: [home, playlists])
+        // Radio hook: the Radio tab lives in App/Radio/RadioCarPlay.swift.
+        let radio = RadioCarPlay(interfaceController: interfaceController)
+        self.radio = radio
+        let tabs = CPTabBarTemplate(templates: [home, playlists, radio.template])
         interfaceController.setRootTemplate(tabs, animated: false, completion: nil)
 
         Task {
