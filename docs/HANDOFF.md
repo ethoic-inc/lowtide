@@ -21,6 +21,13 @@ _Updated 2026-12-04._
   to a server conversion, the engine is rebuilt after an iOS audio reset, and
   the next two songs are prefetched. Now Playing says whether the device plays
   the file at its own sample rate ("Plays at 96 kHz, untouched").
+- UI polish (branch `claude/ui-polish`, in review): one look from the icon,
+  night-teal surfaces and amber for Play and what's playing, set in
+  `App/Views/Theme.swift` (spacing, radii, button styles). Branded sign-in,
+  See All on Home shelves, play from a long press on any album, swipe for Play
+  Next or heart, artist pages, Play/Shuffle for favorites, calmer Now Playing
+  with a custom scrubber, Up Next sections, search that focuses and never
+  flashes "No Results". Before/after shots: `docs/screenshots/ui-polish/`.
 - The simulator sometimes has no audio output (CoreAudio "no system object");
   check playback on a real iPhone, ideally with a USB DAC for hi-res rates.
 

@@ -21,6 +21,16 @@ final class ArtworkCache {
         return memory.object(forKey: key(id, size) as NSString)
     }
 
+    /// The asked-for size if it's in memory, else any other size already there,
+    /// so big art can show a smaller copy while it loads.
+    func cachedAny(_ id: String?, preferring size: Int) -> UIImage? {
+        guard let id else { return nil }
+        for candidate in [size, 900, 600, 300, 120] {
+            if let hit = memory.object(forKey: key(id, candidate) as NSString) { return hit }
+        }
+        return nil
+    }
+
     func image(_ id: String?, size: Int = 600) async -> UIImage? {
         guard let id, let client else { return nil }
         let key = key(id, size)
