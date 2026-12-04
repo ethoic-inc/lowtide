@@ -3,8 +3,9 @@
 _Updated 2026-12-04._
 
 ## State
-- 0.1.0 (4), with the redesign, internet radio, visual polish and the
-  album-art Now Playing, is on TestFlight as "Lowtide Music" (the plain name was taken;
+- 0.1.0 (5), with the redesign, internet radio, visual polish, the
+  album-art Now Playing, downloads in Settings and the compact album header,
+  is uploaded to TestFlight as "Lowtide Music" (the plain name was taken;
   the home-screen name stays Lowtide), Testing in the internal group
   "Jake's iPhone". Not on the App Store.
 - TestFlight upload: archive, export with manual signing (Apple Distribution
@@ -16,8 +17,8 @@ _Updated 2026-12-04._
   album and playlist pages, playback with gapless queue, Now Playing, queue,
   Lock Screen controls. CarPlay templates build; check them in the simulator's
   CarPlay window.
-- Hearts on songs and albums (rows, album page, Now Playing) and Keep on This
-  iPhone in Library > Favorites: downloads every favorite's original file to
+- Hearts on songs and albums (rows, album page, Now Playing) and Download Favorites
+  in Settings (person icon): downloads every favorite's original file to
   Application Support, skips what's already there, removes unhearted songs,
   waits for Wi-Fi unless cellular is on, and plays kept files first.
 - Playback stability: downloads retry and resume mid-file, playback waits
