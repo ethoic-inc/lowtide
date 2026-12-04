@@ -37,10 +37,16 @@ struct RadioView: View {
 
                 Section(popularTitle) {
                     if let loadError, popular.isEmpty {
-                        Label(loadError, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
-                        Button("Try Again") { Task { await loadDirectory() } }
+                        VStack(alignment: .leading, spacing: Theme.s) {
+                            Label(loadError, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+                            Button("Try Again") { Task { await loadDirectory() } }
+                                .buttonStyle(.lowtideSecondary)
+                        }
+                        .padding(.vertical, Theme.xs)
                     } else if popular.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity)
+                        MoonMark(size: 36, animating: true, tint: Theme.shallows)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Theme.m)
                     }
                     ForEach(popular.prefix(12)) { StationRow(station: $0) }
                 }
@@ -148,31 +154,33 @@ struct StationRow: View {
         let radio = model.radio
         let isCurrent = radio.station?.id == station.id
         let isSaved = model.radioLibrary.isSaved(station)
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.s) {
             Button {
                 radio.play(model.radioLibrary.resolved(station))
             } label: {
-                HStack(spacing: 12) {
-                    StationArtwork(station: station, size: 48)
+                HStack(spacing: Theme.m) {
+                    StationArtwork(station: station, size: Theme.rowArtSize)
+                        .overlay {
+                            if isCurrent {
+                                RoundedRectangle(cornerRadius: Theme.rowArt).fill(.black.opacity(0.45))
+                                PlayingIndicator(isPlaying: radio.isPlaying).foregroundStyle(Theme.amber)
+                            }
+                        }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(station.name)
                             .font(.body.weight(isCurrent ? .semibold : .regular))
                             .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                             .lineLimit(1)
-                        HStack(spacing: 6) {
+                        HStack(spacing: Theme.s) {
                             if let label = station.qualityLabel { StationQualityBadge(label: label, lossless: station.isLossless) }
                             if let line = station.tagLine {
-                                Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                             }
                         }
                     }
                     Spacer(minLength: 0)
-                    if isCurrent && radio.isPlaying {
-                        Image(systemName: "waveform")
-                            .foregroundStyle(.tint)
-                            .symbolEffect(.variableColor.iterative, options: .repeating)
-                    }
                 }
+                .padding(.vertical, 2)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -182,7 +190,7 @@ struct StationRow: View {
             } label: {
                 Image(systemName: isSaved ? "heart.fill" : "heart")
                     .foregroundStyle(isSaved ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    .frame(width: 32, height: 44)
+                    .frame(width: 36, height: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -207,13 +215,13 @@ struct StationQualityBadge: View {
     let lossless: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Theme.xs) {
             if lossless { Image(systemName: "waveform") }
             Text(label)
         }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
+        .font(.caption.weight(.semibold))
+        .padding(.horizontal, Theme.s)
+        .padding(.vertical, 3)
         .foregroundStyle(lossless ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         .background(.fill.tertiary, in: .capsule)
     }
@@ -224,7 +232,7 @@ struct StationArtwork: View {
     @Environment(AppModel.self) private var model
     let station: RadioStation
     var size: CGFloat
-    var cornerRadius: CGFloat = 8
+    var cornerRadius: CGFloat = Theme.rowArt
     @State private var image: UIImage?
 
     var body: some View {
@@ -255,16 +263,13 @@ struct StationFallbackArt: View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             ZStack {
-                LinearGradient(
-                    colors: [Color(red: 0.12, green: 0.42, blue: 0.48), Color(red: 0.03, green: 0.1, blue: 0.16)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
+                LinearGradient(colors: [Theme.shallows, Theme.night], startPoint: .topLeading, endPoint: .bottomTrailing)
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.system(size: side * 0.62, weight: .light))
-                    .foregroundStyle(.white.opacity(0.12))
+                    .foregroundStyle(Theme.moonlight.opacity(0.12))
                 Text(initial)
                     .font(.system(size: side * 0.42, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.moonlight.opacity(0.92))
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }

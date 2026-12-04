@@ -7,31 +7,38 @@ struct RadioMiniPlayer: View {
 
     var body: some View {
         let radio = model.radio
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.m) {
             if let station = radio.station {
-                StationArtwork(station: station, size: 32, cornerRadius: 6)
+                StationArtwork(station: station, size: 32)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(radio.nowPlaying?.title ?? radio.station?.name ?? "Radio")
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Text(subtitle(radio))
                     .font(.caption)
-                    .foregroundStyle(radio.errorMessage == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                    .foregroundStyle(radio.errorMessage == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                     .lineLimit(1)
             }
-            Spacer(minLength: 4)
-            if radio.isLoading {
-                ProgressView().frame(width: 32)
-            } else {
-                Button { radio.togglePlayPause() } label: {
-                    Image(systemName: radio.isPlaying ? "stop.fill" : "play.fill").frame(width: 32, height: 32)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens Now Playing")
+            Spacer(minLength: Theme.xs)
+            Group {
+                if radio.isLoading {
+                    ProgressView()
+                } else {
+                    Button { radio.togglePlayPause() } label: {
+                        Image(systemName: radio.isPlaying ? "stop.fill" : "play.fill")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .accessibilityLabel(radio.isPlaying ? "Stop" : "Play")
                 }
-                .accessibilityLabel(radio.isPlaying ? "Stop" : "Play")
             }
+            .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.m)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func subtitle(_ radio: RadioPlayer) -> String {
@@ -49,90 +56,101 @@ struct RadioNowPlayingView: View {
 
     var body: some View {
         let radio = model.radio
-        VStack(spacing: 20) {
-            Capsule().fill(.white.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 8)
+        VStack(spacing: Theme.xl) {
+            Capsule().fill(Theme.moonlight.opacity(0.35)).frame(width: 40, height: 5).padding(.top, Theme.s)
+                .accessibilityHidden(true)
             Spacer(minLength: 0)
             if let station = radio.station {
-                StationArtwork(station: station, size: 300, cornerRadius: 14)
+                StationArtwork(station: station, size: 300, cornerRadius: Theme.card)
                     .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                    .scaleEffect(radio.isPlaying ? 1 : 0.86)
-                    .animation(.spring(duration: 0.45, bounce: 0.25), value: radio.isPlaying)
+                    .scaleEffect(radio.isPlaying ? 1 : 0.9)
+                    .animation(.spring(duration: 0.5, bounce: 0.15), value: radio.isPlaying)
             }
             Spacer(minLength: 0)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Theme.xs) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(radio.nowPlaying?.title ?? radio.station?.name ?? "Radio")
                         .font(.title2.bold())
                         .lineLimit(2)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Theme.s)
                     if let station = radio.station {
                         let isOn = model.radioLibrary.isSaved(station)
-                        Button { model.radioLibrary.toggle(station) } label: {
-                            Image(systemName: isOn ? "heart.fill" : "heart")
+                        Button(isOn ? "Remove from Saved" : "Save Station", systemImage: isOn ? "heart.fill" : "heart") {
+                            model.radioLibrary.toggle(station)
                         }
+                        .labelStyle(.iconOnly)
                         .font(.title2)
-                        .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.75)))
+                        .foregroundStyle(isOn ? Theme.amber : Theme.moonlight.opacity(0.75))
                         .symbolEffect(.bounce, value: isOn)
-                        .accessibilityLabel(isOn ? "Remove from Saved" : "Save Station")
+                        .sensoryFeedback(.impact(weight: .light), trigger: isOn)
                     }
                 }
                 if let artist = radio.nowPlaying?.artist {
-                    Text(artist).font(.title3).opacity(0.7).lineLimit(1)
+                    Text(artist).font(.title3).foregroundStyle(Theme.moonlight.opacity(0.7)).lineLimit(1)
                 }
                 if radio.nowPlaying != nil, let station = radio.station {
-                    Text(station.name).font(.subheadline).opacity(0.6).lineLimit(1)
+                    Text(station.name).font(.subheadline).foregroundStyle(Theme.moonlight.opacity(0.6)).lineLimit(1)
                 }
                 if let notice = model.radioLibrary.notice {
-                    Text(notice).font(.caption).opacity(0.6)
+                    Text(notice).font(.caption).foregroundStyle(Theme.moonlight.opacity(0.6))
                 }
+                HStack(spacing: Theme.s) {
+                    LiveMark(isOn: radio.isPlaying)
+                    if let station = radio.station, let label = station.qualityLabel {
+                        StationQualityBadge(label: label, lossless: station.isLossless).environment(\.colorScheme, .dark)
+                    }
+                    if let error = radio.errorMessage {
+                        Text(error).font(.caption).foregroundStyle(Theme.moonlight.opacity(0.7)).lineLimit(1)
+                    }
+                }
+                .padding(.top, Theme.xs)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: 8) {
-                LiveMark(isOn: radio.isPlaying)
-                if let station = radio.station, let label = station.qualityLabel {
-                    StationQualityBadge(label: label, lossless: station.isLossless).environment(\.colorScheme, .dark)
-                }
-                if let error = radio.errorMessage {
-                    Text(error).font(.caption).opacity(0.7).lineLimit(1)
-                }
-                Spacer()
-            }
-
             Button { radio.togglePlayPause() } label: {
                 ZStack {
+                    Circle().fill(Theme.amber)
                     if radio.isLoading {
-                        ProgressView().controlSize(.large).tint(.white)
+                        ProgressView().controlSize(.large).tint(Theme.night)
                     } else {
                         Image(systemName: radio.isPlaying ? "stop.fill" : "play.fill")
-                            .font(.system(size: 54))
+                            .font(.system(size: 32, weight: .semibold))
+                            .foregroundStyle(Theme.night)
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
-                .frame(width: 70, height: 70)
+                .frame(width: 76, height: 76)
             }
             .accessibilityLabel(radio.isPlaying || radio.isLoading ? "Stop" : "Play")
 
-            VolumeSlider().frame(height: 34).tint(.white)
+            VolumeSlider().frame(height: 34).tint(Theme.moonlight)
 
             HStack {
                 Spacer()
                 RoutePicker().frame(width: 44, height: 44)
+                    .accessibilityLabel("Play on another speaker")
                 Spacer()
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, Theme.s)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 28)
+        .foregroundStyle(Theme.moonlight)
+        .padding(.horizontal, Theme.xxl - 4)
         .background {
-            LinearGradient(
-                colors: [Color(red: 0.12, green: 0.42, blue: 0.48), Color(red: 0.03, green: 0.1, blue: 0.16)],
-                startPoint: .top, endPoint: .bottom
-            )
+            ZStack {
+                Theme.nightGradient
+                if let station = radio.station {
+                    StationArtwork(station: station, size: 600, cornerRadius: 0)
+                        .blur(radius: 90)
+                        .opacity(0.35)
+                }
+                // Keeps text on light logos readable.
+                LinearGradient(colors: [.clear, Theme.night.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+            }
             .ignoresSafeArea()
         }
+        .presentationDragIndicator(.hidden)
     }
 }
 
@@ -141,14 +159,14 @@ struct LiveMark: View {
     let isOn: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
-            Circle().fill(isOn ? Color.red : Color.white.opacity(0.4)).frame(width: 6, height: 6)
+        HStack(spacing: Theme.xs) {
+            Circle().fill(isOn ? Color.red : Theme.moonlight.opacity(0.4)).frame(width: 6, height: 6)
             Text("LIVE")
         }
         .font(.caption.weight(.bold))
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Theme.s)
         .padding(.vertical, 3)
-        .background(.white.opacity(0.12), in: .capsule)
+        .background(Theme.moonlight.opacity(0.12), in: .capsule)
         .accessibilityLabel(isOn ? "Live" : "Live, stopped")
     }
 }

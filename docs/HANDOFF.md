@@ -65,5 +65,3 @@ _Updated 2026-12-04._
   its `NSAllowsArbitraryLoads` (pre-existing); decide whether that's wanted.
 - Radio: CarPlay Now Playing still shows shuffle and repeat while a station
   plays.
-- Radio: after the UI redesign merges, rebase and move the radio screens onto
-  its components.
