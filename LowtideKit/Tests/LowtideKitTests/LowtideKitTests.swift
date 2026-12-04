@@ -182,3 +182,44 @@ struct SeededGenerator: RandomNumberGenerator {
         return state
     }
 }
+
+struct PlaybackRuleTests {
+    @Test func upcomingFollowsRepeatRules() {
+        let songs = (1...4).map { Song(id: "\($0)", title: "Song \($0)") }
+        var queue = PlayQueue(songs: songs, startAt: 2)
+        #expect(queue.upcoming(2).map(\.id) == ["4"])
+        queue.repeatMode = .all
+        #expect(queue.upcoming(2).map(\.id) == ["4", "1"])
+        queue.repeatMode = .one
+        #expect(queue.upcoming(2).map(\.id) == ["3"])
+        #expect(PlayQueue(songs: [songs[0]]).upcoming(2).isEmpty)
+    }
+
+    @Test func retryWaitDoublesAndCaps() {
+        let policy = RetryPolicy(firstDelay: .milliseconds(500), maxDelay: .seconds(4))
+        #expect(policy.delay(beforeRetry: 1) == .milliseconds(500))
+        #expect(policy.delay(beforeRetry: 2) == .seconds(1))
+        #expect(policy.delay(beforeRetry: 3) == .seconds(2))
+        #expect(policy.delay(beforeRetry: 9) == .seconds(4))
+    }
+
+    @Test func retriesNetworkTroubleNotMissingSongs() {
+        #expect(RetryPolicy.isRetryable(URLError(.networkConnectionLost)))
+        #expect(RetryPolicy.isRetryable(URLError(.timedOut)))
+        #expect(RetryPolicy.isRetryable(SubsonicError.http(503)))
+        #expect(!RetryPolicy.isRetryable(SubsonicError.http(404)))
+        #expect(!RetryPolicy.isRetryable(URLError(.cancelled)))
+        #expect(!RetryPolicy.isRetryable(URLError(.userAuthenticationRequired)))
+    }
+
+    @Test func outputReadoutSaysWhenTheDeviceResamples() {
+        let native = OutputMatch(fileRate: 96_000, deviceRate: 96_000)
+        #expect(native.isNative)
+        #expect(native.label == "Plays at 96 kHz, untouched")
+        let resampled = OutputMatch(fileRate: 96_000, deviceRate: 48_000)
+        #expect(!resampled.isNative)
+        #expect(resampled.label == "Device plays at 48 kHz")
+        #expect(OutputMatch.kilohertz(44_100) == "44.1")
+        #expect(OutputMatch.kilohertz(176_400) == "176.4")
+    }
+}

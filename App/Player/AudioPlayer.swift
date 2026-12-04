@@ -1,6 +1,7 @@
 import AVFoundation
 import LowtideKit
 import MediaPlayer
+import Network
 import Observation
 import UIKit
 
@@ -12,6 +13,9 @@ import UIKit
 /// - The session asks the hardware for the file's sample rate, so a 96 kHz FLAC
 ///   reaches a DAC that supports 96 kHz without resampling.
 /// - Every stop or seek bumps `generation`; callbacks from older schedules are ignored.
+/// - It keeps going on its own: downloads resume after a dropped connection,
+///   playback picks up where it stopped when the signal returns, a song that
+///   won't play is skipped, and the engine is rebuilt if iOS resets audio.
 @Observable
 final class AudioPlayer {
     var client: SubsonicClient?
@@ -25,11 +29,13 @@ final class AudioPlayer {
     private(set) var currentTime: TimeInterval = 0
     private(set) var duration: TimeInterval = 0
     private(set) var errorMessage: String?
+    /// Whether the device plays the current file at its own sample rate.
+    private(set) var output: OutputMatch?
 
     var current: Song? { queue.current }
 
-    @ObservationIgnored private let engine = AVAudioEngine()
-    @ObservationIgnored private let node = AVAudioPlayerNode()
+    @ObservationIgnored private var engine = AVAudioEngine()
+    @ObservationIgnored private var node = AVAudioPlayerNode()
     @ObservationIgnored private let cache = TrackCache()
     @ObservationIgnored private var connectedFormat: AVAudioFormat?
     @ObservationIgnored private var currentFile: AVAudioFile?
@@ -41,11 +47,19 @@ final class AudioPlayer {
     @ObservationIgnored private var nextScheduled = false
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var engineObserver: NSObjectProtocol?
+    @ObservationIgnored private let pathMonitor = NWPathMonitor()
+    /// Playback stopped for lack of a signal; start again when it's back.
+    @ObservationIgnored private var waitingForNetwork = false
+    /// Songs in a row that wouldn't play; past a few, stop skipping.
+    @ObservationIgnored private var failuresInARow = 0
 
     init() {
         engine.attach(node)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
         observeSession()
+        observeEngine()
+        observeNetwork()
         setUpRemoteCommands()
     }
 
@@ -150,6 +164,8 @@ final class AudioPlayer {
         nextScheduled = false
         isPlaying = false
         isLoading = false
+        waitingForNetwork = false
+        output = nil
         currentTime = 0
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -180,29 +196,59 @@ final class AudioPlayer {
                 let file = try await open(song)
                 guard gen == generation else { return }
                 isLoading = false
+                waitingForNetwork = false
+                failuresInARow = 0
                 duration = Double(file.length) / file.processingFormat.sampleRate
                 schedule(file, from: seconds, thenPlay: true)
                 updateNowPlaying()
                 scrobble(song, submission: false)
                 prepareNext()
             } catch {
-                guard gen == generation else { return }
+                guard gen == generation, !(error is CancellationError) else { return }
                 isLoading = false
                 isPlaying = false
-                errorMessage = "Couldn't play \(song.title). \(error.localizedDescription)"
+                if RetryPolicy.isRetryable(error) {
+                    // No signal: hold this spot and start again when it's back.
+                    waitingForNetwork = true
+                    currentTime = seconds
+                    errorMessage = "Waiting for a connection…"
+                } else {
+                    failuresInARow += 1
+                    errorMessage = "Couldn't play \(song.title)."
+                    if failuresInARow < 3, queue.skipForward() {
+                        start(at: 0)
+                        errorMessage = "Skipped \(song.title): it wouldn't play."
+                        return
+                    }
+                }
                 updateNowPlaying()
             }
         }
     }
 
+    /// Formats iOS decodes itself. Anything else (DSD, APE, WavPack, Ogg) goes
+    /// straight to a server conversion instead of downloading a file that can't play.
+    static let decodableSuffixes: Set<String> = ["flac", "m4a", "alac", "mp4", "aac", "mp3", "wav", "aif", "aiff", "aifc", "caf"]
+
     /// The original file if the device can decode it, otherwise an MP3 the server makes.
     private func open(_ song: Song) async throws -> AVAudioFile {
         if let kept = localFile(song.id), let file = try? AVAudioFile(forReading: kept) { return file }
         guard let client else { throw SubsonicError.badResponse }
-        let url = try await cache.file(for: song, client: client)
-        if let file = try? AVAudioFile(forReading: url) { return file }
+        if song.suffix.map({ Self.decodableSuffixes.contains($0.lowercased()) }) ?? true {
+            // Two tries: a cached file that won't open is thrown away and fetched again.
+            for _ in 0..<2 {
+                let url = try await cache.file(for: song, client: client)
+                if let file = try? AVAudioFile(forReading: url) { return file }
+                await cache.discard(song)
+            }
+        }
         let converted = try await cache.file(for: song, client: client, transcoded: true)
-        return try AVAudioFile(forReading: converted)
+        do {
+            return try AVAudioFile(forReading: converted)
+        } catch {
+            await cache.discard(song, transcoded: true)
+            throw error
+        }
     }
 
     /// Fetches the next song ahead of time so it can follow with no gap.
@@ -214,6 +260,10 @@ final class AudioPlayer {
         preparing = Task {
             guard let file = try? await open(next), gen == generation, !Task.isCancelled else { return }
             prepared = (next, file)
+            // Fetch the one after too, so a dropout mid-album has a cushion.
+            if let client, let later = queue.upcoming(2).dropFirst().first, localFile(later.id) == nil {
+                await cache.warm(later, client: client)
+            }
         }
     }
 
@@ -259,6 +309,7 @@ final class AudioPlayer {
             engine.prepare()
             try engine.start()
         }
+        output = OutputMatch(fileRate: format.sampleRate, deviceRate: session.sampleRate)
     }
 
     /// Runs on an audio thread, so it must not be main-actor isolated; it hops back.
@@ -380,18 +431,69 @@ final class AudioPlayer {
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
             MainActor.assumeIsolated {
+                guard let self else { return }
                 // Headphones unplugged: stop rather than play out loud.
-                if reason == .oldDeviceUnavailable, self?.isPlaying == true { self?.pause() }
+                if reason == .oldDeviceUnavailable, self.isPlaying { self.pause() }
+                // A new device (a USB DAC, AirPods): ask it for the file's rate again.
+                if let format = self.connectedFormat {
+                    let session = AVAudioSession.sharedInstance()
+                    try? session.setPreferredSampleRate(format.sampleRate)
+                    self.output = OutputMatch(fileRate: format.sampleRate, deviceRate: session.sampleRate)
+                }
             }
         })
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                // The output device changed (AirPlay, a DAC); the engine stopped itself.
-                guard let self, let file = self.currentFile else { return }
-                self.connectedFormat = nil
-                self.schedule(file, from: self.currentTime, thenPlay: self.isPlaying)
-            }
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rebuildEngine() }
         })
+    }
+
+    /// The output device changed (AirPlay, a DAC); the engine stopped itself.
+    private func observeEngine() {
+        if let engineObserver { NotificationCenter.default.removeObserver(engineObserver) }
+        engineObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartAfterDeviceChange() }
+        }
+    }
+
+    private func restartAfterDeviceChange() {
+        guard let file = currentFile else { return }
+        connectedFormat = nil
+        schedule(file, from: currentTime, thenPlay: isPlaying)
+        updateNowPlaying()
+    }
+
+    /// iOS restarted its audio services (rare, but it kills every engine):
+    /// build a fresh engine and carry on from the same spot.
+    private func rebuildEngine() {
+        let wasPlaying = isPlaying
+        generation += 1
+        engine = AVAudioEngine()
+        node = AVAudioPlayerNode()
+        engine.attach(node)
+        connectedFormat = nil
+        nextScheduled = false
+        observeEngine()
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
+        if let file = currentFile {
+            schedule(file, from: currentTime, thenPlay: wasPlaying)
+            if !wasPlaying { isPlaying = false }
+        } else if current != nil, wasPlaying {
+            start(at: currentTime)
+        }
+        updateNowPlaying()
+    }
+
+    /// When the signal comes back, pick up the song that was waiting for it.
+    private func observeNetwork() {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                guard let self, self.waitingForNetwork, self.current != nil else { return }
+                self.waitingForNetwork = false
+                self.start(at: self.currentTime)
+            }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "com.ethoic.lowtide.network"))
     }
 
     @ObservationIgnored private var resumeAfterInterruption = false

@@ -82,7 +82,16 @@ struct NowPlayingView: View {
                     .opacity(0.7)
                     .lineLimit(1)
                 if let song = player.current {
-                    QualityBadge(quality: song.quality).environment(\.colorScheme, .dark)
+                    HStack(spacing: 8) {
+                        QualityBadge(quality: song.quality).environment(\.colorScheme, .dark)
+                        if let output = player.output, song.quality.tier != .lossy {
+                            Label(output.label, systemImage: output.isNative ? "checkmark.circle" : "arrow.triangle.2.circlepath")
+                                .font(.caption)
+                                .opacity(0.7)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

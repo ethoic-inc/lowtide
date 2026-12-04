@@ -1,6 +1,6 @@
 # Lowtide handoff
 
-_Updated 2026-12-01._
+_Updated 2026-12-04._
 
 ## State
 - 0.1.0, first build. Not on TestFlight or the App Store.
@@ -13,6 +13,14 @@ _Updated 2026-12-01._
   iPhone in Library > Favorites: downloads every favorite's original file to
   Application Support, skips what's already there, removes unhearted songs,
   waits for Wi-Fi unless cellular is on, and plays kept files first.
+- Playback stability: downloads retry and resume mid-file, playback waits
+  for a dropped connection and picks up at the same spot, a song that won't
+  play is skipped (three in a row stops), formats iOS can't decode go straight
+  to a server conversion, the engine is rebuilt after an iOS audio reset, and
+  the next two songs are prefetched. Now Playing says whether the device plays
+  the file at its own sample rate ("Plays at 96 kHz, untouched").
+- The simulator sometimes has no audio output (CoreAudio "no system object");
+  check playback on a real iPhone, ideally with a USB DAC for hi-res rates.
 
 ## Blockers
 - CarPlay on a real device needs Apple's CarPlay audio entitlement for
