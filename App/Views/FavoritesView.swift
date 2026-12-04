@@ -1,10 +1,9 @@
 import LowtideKit
 import SwiftUI
 
-/// Hearted albums and songs, and the switch that keeps them all on the iPhone.
+/// Hearted albums and songs. Settings decides whether they're kept on the iPhone.
 struct FavoritesView: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmingRemove = false
     @State private var openAlbum: Album?
 
     var body: some View {
@@ -20,12 +19,6 @@ struct FavoritesView: View {
                 }
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: Theme.s, leading: Theme.l, bottom: Theme.s, trailing: Theme.l))
-            }
-
-            if !isEmpty || model.downloads.keepFavorites {
-                KeepCard(confirmingRemove: $confirmingRemove)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: Theme.s, leading: Theme.l, bottom: Theme.s, trailing: Theme.l))
             }
 
             if !favorites.albums.isEmpty {
@@ -75,57 +68,10 @@ struct FavoritesView: View {
         .navigationDestination(item: $openAlbum) { AlbumView(album: $0) }
         .refreshable { await model.refresh() }
         .task { await model.refresh() }
-        .confirmationDialog("Remove downloaded favorites?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button("Remove Downloads", role: .destructive) { model.downloads.setKeepFavorites(false) }
-        } message: {
-            Text("Your hearts stay. The songs will need a connection to play.")
-        }
     }
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title).font(.title3.bold()).foregroundStyle(.primary).textCase(nil)
-    }
-}
-
-/// Keep on This iPhone: the switch, what it's doing, and a bar while it downloads.
-private struct KeepCard: View {
-    @Environment(AppModel.self) private var model
-    @Binding var confirmingRemove: Bool
-
-    var body: some View {
-        let downloads = model.downloads
-        VStack(alignment: .leading, spacing: Theme.m) {
-            Toggle(isOn: Binding(
-                get: { downloads.keepFavorites },
-                set: { keep in
-                    if keep { downloads.setKeepFavorites(true) } else { confirmingRemove = true }
-                }
-            )) {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Keep on This iPhone").font(.headline)
-                        Text(downloads.keepFavorites ? downloads.summary : "Play favorites without a signal")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                } icon: {
-                    Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(.tint)
-                }
-            }
-            if downloads.keepFavorites, case .downloading(let done, let total) = downloads.status, total > 0 {
-                ProgressView(value: Double(done), total: Double(total))
-                    .accessibilityLabel("Downloading favorites")
-            }
-            if downloads.keepFavorites {
-                Divider()
-                Toggle("Download over Cellular", isOn: Binding(
-                    get: { downloads.allowsCellular },
-                    set: { downloads.allowsCellular = $0 }
-                ))
-                .font(.subheadline)
-            }
-        }
-        .padding(Theme.l)
-        .background(.fill.quinary, in: .rect(cornerRadius: Theme.card, style: .continuous))
     }
 }
 

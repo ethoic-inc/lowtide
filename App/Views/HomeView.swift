@@ -143,21 +143,15 @@ struct ShuffleAllCard: View {
 }
 
 struct AccountMenu: ToolbarContent {
-    @Environment(AppModel.self) private var model
+    @State private var showingSettings = false
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                if let account = model.client?.account {
-                    Section("\(account.username) on \(account.url.host() ?? "server")") {}
-                }
-                Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    model.signOut()
-                }
-            } label: {
+            Button { showingSettings = true } label: {
                 Image(systemName: "person.crop.circle")
             }
-            .accessibilityLabel("Account")
+            .accessibilityLabel("Settings")
+            .sheet(isPresented: $showingSettings) { SettingsView() }
         }
     }
 }
