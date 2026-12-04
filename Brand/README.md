@@ -1,9 +1,15 @@
 # Lowtide brand
 
-The icon is a low moon over still water, its light broken into a column of ripples on the sea.
+The icon is a moon setting into still water. Its reflection is a sound wave: nine rounded bars that trace the mirrored half of the moon.
 
-- `lowtide-icon.svg` is the master, 1024 × 1024.
-- `make-icon.py` regenerates it: `python3 Brand/make-icon.py Brand/lowtide-icon.svg`.
-- `App/Assets.xcassets/AppIcon.appiconset/AppIcon.png` is the SVG rendered at 1024 px, sRGB, no alpha.
+- `make-icon.py` draws all three app icon appearances (light, dark, tinted) straight into the asset catalog:
 
-Colors: deep teal sky `#062B36` to `#17707A`, sea `#0A3B47` to `#021219`, moonlight `#A6F0EA`.
+  ```sh
+  python3 -m venv .venv && .venv/bin/pip install numpy scipy pillow
+  .venv/bin/python Brand/make-icon.py App/Assets.xcassets/AppIcon.appiconset
+  ```
+
+- Shapes are signed distance fields rendered at 3x and filtered down. Colors mix in linear light with OKLab gradients, the bright parts get a soft bloom, and fine grain keeps the dark gradients from banding.
+- The bar heights are the `WAVE` list in the script. Change those to change the wave.
+
+Colors: night teal sky `#031A23` to `#16717A`, sea `#08333E` to `#010A0E`, moonlight `#FBFFFE` to `#BFEFEA`, and one warm accent `#FFC07A` where the moon meets the water.
