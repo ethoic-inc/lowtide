@@ -3,19 +3,21 @@ import LowtideKit
 import MediaPlayer
 import SwiftUI
 
-/// Cover art from the shared artwork cache, with a quiet placeholder.
+/// Cover art from the shared artwork cache, with a quiet placeholder. Shows any
+/// size already in memory while the asked-for size loads, so big art never
+/// starts blank.
 struct CoverArt: View {
     @Environment(AppModel.self) private var model
     let id: String?
     var size: Int = 300
-    var cornerRadius: CGFloat = 8
+    var cornerRadius: CGFloat = Theme.tile
     @State private var image: UIImage?
 
     var body: some View {
         Rectangle()
-            .fill(.quaternary)
+            .fill(Theme.shallows.opacity(0.18))
             .overlay {
-                if let image = image ?? model.artwork.cached(id, size: size) {
+                if let image = image ?? model.artwork.cachedAny(id, preferring: size) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
                     Image(systemName: "music.note")
@@ -25,9 +27,13 @@ struct CoverArt: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .clipShape(.rect(cornerRadius: cornerRadius))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5)
+            }
             .task(id: id) {
                 image = await model.artwork.image(id, size: size)
             }
+            .accessibilityHidden(true)
     }
 }
 
@@ -37,14 +43,14 @@ struct QualityBadge: View {
 
     var body: some View {
         if quality.tier != .unknown {
-            HStack(spacing: 4) {
+            HStack(spacing: Theme.xs) {
                 if quality.tier != .lossy {
                     Image(systemName: "waveform")
                 }
                 Text(quality.label)
             }
             .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.s)
             .padding(.vertical, 3)
             .foregroundStyle(quality.tier == .lossy ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
             .background(.fill.tertiary, in: .capsule)
@@ -52,67 +58,107 @@ struct QualityBadge: View {
     }
 }
 
+/// One song: artwork or track number, title and artist, then quiet details.
 struct SongRow: View {
     @Environment(AppModel.self) private var model
     let song: Song
     var number: Int?
     var showsArtwork = false
+    /// Off in Favorites, where every row would carry one.
+    var showsHeart = true
 
     var body: some View {
-        let isCurrent = model.player.current?.id == song.id
-        HStack(spacing: 12) {
+        let player = model.player
+        let isCurrent = player.current?.id == song.id
+        let isFavorite = model.favorites.contains(song)
+        let isKept = model.downloads.isKept(song)
+        HStack(spacing: Theme.m) {
             if showsArtwork {
-                CoverArt(id: song.coverArt, size: 120, cornerRadius: 4).frame(width: 44)
+                CoverArt(id: song.coverArt, size: 120, cornerRadius: Theme.rowArt)
+                    .frame(width: Theme.rowArtSize)
+                    .overlay {
+                        if isCurrent {
+                            RoundedRectangle(cornerRadius: Theme.rowArt).fill(.black.opacity(0.45))
+                            PlayingIndicator(isPlaying: player.isPlaying).foregroundStyle(Theme.amber)
+                        }
+                    }
             } else if let number {
                 Group {
                     if isCurrent {
-                        Image(systemName: "waveform").symbolEffect(.variableColor.iterative, isActive: model.player.isPlaying)
+                        PlayingIndicator(isPlaying: player.isPlaying)
                     } else {
                         Text("\(number)")
                     }
                 }
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 24)
+                .frame(minWidth: 24)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title)
+                    .font(.body.weight(isCurrent ? .semibold : .regular))
                     .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     .lineLimit(1)
                 if let artist = song.artist {
                     Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            Spacer(minLength: 8)
-            if model.favorites.contains(song) {
-                Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint)
-                    .accessibilityLabel("Favorite")
+            Spacer(minLength: Theme.s)
+            HStack(spacing: Theme.s) {
+                if showsHeart, isFavorite {
+                    Image(systemName: "heart.fill").foregroundStyle(.tint)
+                }
+                if isKept {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.secondary)
+                }
+                if let duration = song.duration {
+                    Text(formatTime(TimeInterval(duration))).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
-            if model.downloads.isKept(song) {
-                Image(systemName: "arrow.down.circle.fill").font(.caption).foregroundStyle(.secondary)
-                    .accessibilityLabel("On this iPhone")
-            }
-            if let duration = song.duration {
-                Text(formatTime(TimeInterval(duration)))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+            .font(.footnote)
         }
+        .padding(.vertical, 2)
         .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText(isCurrent: isCurrent, isFavorite: isFavorite, isKept: isKept))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func accessibilityText(isCurrent: Bool, isFavorite: Bool, isKept: Bool) -> String {
+        var parts = [song.title]
+        if let artist = song.artist { parts.append(artist) }
+        if let duration = song.duration { parts.append(formatTime(TimeInterval(duration))) }
+        if isCurrent { parts.append(model.player.isPlaying ? "Playing" : "Paused") }
+        if isFavorite { parts.append("Favorite") }
+        if isKept { parts.append("On this iPhone") }
+        return parts.joined(separator: ", ")
     }
 }
 
-/// Play next / add to queue for any song.
+/// Heart, Play Next and Add to Queue for any song: in a long-press menu, and
+/// as swipes in lists (right for Play Next, left for the heart).
 struct SongMenu: ViewModifier {
     @Environment(AppModel.self) private var model
     let song: Song
 
     func body(content: Content) -> some View {
-        content.contextMenu {
-            HeartButton(isOn: model.favorites.contains(song)) { model.favorites.toggle(song) }
-            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.player.playNext(song) }
-            Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.player.addToQueue([song]) }
-        }
+        let isOn = model.favorites.contains(song)
+        content
+            .contextMenu {
+                HeartButton(isOn: isOn) { model.favorites.toggle(song) }
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.player.playNext(song) }
+                Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.player.addToQueue([song]) }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.player.playNext(song) }
+                    .tint(Theme.shallows)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(isOn ? "Remove from Favorites" : "Favorite", systemImage: isOn ? "heart.slash" : "heart") {
+                    model.favorites.toggle(song)
+                }
+                .tint(isOn ? .gray : Theme.sea)
+            }
     }
 }
 
@@ -131,40 +177,93 @@ extension View {
     func songMenu(_ song: Song) -> some View { modifier(SongMenu(song: song)) }
 }
 
-/// Square album tile for grids and carousels.
+/// Square album tile for grids and shelves. Long-press to play it straight away.
 struct AlbumTile: View {
+    @Environment(AppModel.self) private var model
     let album: Album
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Theme.xs) {
             CoverArt(id: album.coverArt, size: 300)
-            Text(album.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                .padding(.bottom, Theme.xs)
+            Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(1)
             Text(album.artist ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
+        .contentShape(.rect)
+        .contextMenu {
+            Button("Play", systemImage: "play.fill") { Task { await play(shuffled: false) } }
+            Button("Shuffle", systemImage: "shuffle") { Task { await play(shuffled: true) } }
+            let isOn = model.favorites.contains(album)
+            HeartButton(isOn: isOn) { model.favorites.toggle(album) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([album.name, album.artist].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: "Play") { Task { await play(shuffled: false) } }
+    }
+
+    private func play(shuffled: Bool) async {
+        let songs = (try? await model.api().album(id: album.id))?.songs ?? model.downloads.album(id: album.id)?.songs ?? []
+        guard !songs.isEmpty else { return }
+        shuffled ? model.player.shuffle(songs) : model.player.play(songs)
     }
 }
 
-/// Loads a value once, with a retry when it fails and pull to refresh.
-struct Loader<Value, Content: View>: View {
+/// An artist, playlist or album in a list: artwork, a title and one quiet line.
+struct ArtworkRow: View {
+    let coverArt: String?
+    let title: String
+    var subtitle: String?
+    /// Artists get round art.
+    var round = false
+
+    var body: some View {
+        HStack(spacing: Theme.m) {
+            CoverArt(id: coverArt, size: 120, cornerRadius: round ? Theme.rowArtSize / 2 : Theme.rowArt)
+                .frame(width: Theme.rowArtSize)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).lineLimit(1)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Loads a value once, with a retry when it fails and pull to refresh. Shows
+/// `placeholder` (shaded) while loading, so the screen keeps its shape.
+struct Loader<Value, Content: View, Placeholder: View>: View {
     let load: () async throws -> Value
     @ViewBuilder let content: (Value) -> Content
+    @ViewBuilder let placeholder: () -> Placeholder
     @State private var value: Value?
-    @State private var error: String?
+    @State private var error: Error?
+
+    init(
+        load: @escaping () async throws -> Value,
+        @ViewBuilder content: @escaping (Value) -> Content,
+        @ViewBuilder placeholder: @escaping () -> Placeholder
+    ) {
+        self.load = load
+        self.content = content
+        self.placeholder = placeholder
+    }
 
     var body: some View {
         Group {
             if let value {
                 content(value).refreshable { await run() }
             } else if let error {
-                ContentUnavailableView {
-                    Label("Couldn't Load", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Try Again") { Task { await run() } }
-                }
+                ProblemView(error: error) { Task { await run() } }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                placeholder()
+                    .redacted(reason: .placeholder)
+                    .allowsHitTesting(false)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Loading")
             }
         }
         .task { if value == nil { await run() } }
@@ -176,8 +275,49 @@ struct Loader<Value, Content: View>: View {
             error = nil
         } catch is CancellationError {
         } catch {
-            if value == nil { self.error = error.localizedDescription }
+            if value == nil { self.error = error }
         }
+    }
+}
+
+extension Loader where Placeholder == LoadingView {
+    init(load: @escaping () async throws -> Value, @ViewBuilder content: @escaping (Value) -> Content) {
+        self.init(load: load, content: content) { LoadingView() }
+    }
+}
+
+/// The moon's reflection rippling while something loads.
+struct LoadingView: View {
+    var body: some View {
+        MoonMark(size: 56, animating: true, tint: Theme.shallows)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .unredacted()
+    }
+}
+
+/// A failed load, in plain words: offline, or the server's own reason.
+struct ProblemView: View {
+    let error: Error
+    let retry: () -> Void
+
+    var body: some View {
+        let offline = Self.isOffline(error)
+        ContentUnavailableView {
+            Label(offline ? "Can't Reach Your Server" : "Couldn't Load", systemImage: offline ? "wifi.slash" : "exclamationmark.triangle")
+        } description: {
+            Text(offline
+                 ? "Check your connection. Favorites you keep on this iPhone still play."
+                 : error.localizedDescription)
+        } actions: {
+            Button("Try Again", action: retry)
+                .buttonStyle(.lowtideSecondary)
+                .fixedSize()
+        }
+    }
+
+    static func isOffline(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut, .cannotConnectToHost, .cannotFindHost].contains(code)
     }
 }
 
@@ -186,6 +326,13 @@ func formatTime(_ seconds: TimeInterval) -> String {
     let total = Int(seconds.rounded(.down))
     let h = total / 3600, m = (total % 3600) / 60, s = total % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+}
+
+/// "12 songs · 48 min"
+func songsSummary(_ songs: [Song]) -> String {
+    let minutes = songs.reduce(0) { $0 + ($1.duration ?? 0) } / 60
+    let count = songs.count == 1 ? "1 song" : "\(songs.count) songs"
+    return minutes >= 60 ? "\(count) · \(minutes / 60) hr \(minutes % 60) min" : "\(count) · \(minutes) min"
 }
 
 /// The system volume slider (hardware buttons move it too).
@@ -206,7 +353,7 @@ struct RoutePicker: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: AVRoutePickerView, context: Context) {
-        view.activeTintColor = UIColor(named: "AccentColor")
+        view.activeTintColor = UIColor(Theme.amber)
         view.tintColor = UIColor.white.withAlphaComponent(0.75) // sits on the dark Now Playing background
     }
 }

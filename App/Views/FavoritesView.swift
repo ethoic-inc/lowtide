@@ -9,34 +9,29 @@ struct FavoritesView: View {
 
     var body: some View {
         let favorites = model.favorites
-        let downloads = model.downloads
+        let isEmpty = favorites.songs.isEmpty && favorites.albums.isEmpty
         List {
-            Section {
-                Toggle(isOn: Binding(
-                    get: { downloads.keepFavorites },
-                    set: { keep in
-                        if keep { downloads.setKeepFavorites(true) } else { confirmingRemove = true }
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Keep on This iPhone")
-                        Text(statusText).font(.subheadline).foregroundStyle(.secondary)
-                    }
+            if !favorites.songs.isEmpty {
+                HStack(spacing: Theme.m) {
+                    Button { model.player.play(favorites.songs) } label: { Label("Play", systemImage: "play.fill") }
+                        .buttonStyle(.lowtidePrimary)
+                    Button { model.player.shuffle(favorites.songs) } label: { Label("Shuffle", systemImage: "shuffle") }
+                        .buttonStyle(.lowtideSecondary)
                 }
-                if downloads.keepFavorites {
-                    Toggle("Download over Cellular", isOn: Binding(
-                        get: { downloads.allowsCellular },
-                        set: { downloads.allowsCellular = $0 }
-                    ))
-                }
-            } footer: {
-                Text("Every song you heart, and every song on an album you heart, plays without a signal.")
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: Theme.s, leading: Theme.l, bottom: Theme.s, trailing: Theme.l))
+            }
+
+            if !isEmpty || model.downloads.keepFavorites {
+                KeepCard(confirmingRemove: $confirmingRemove)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: Theme.s, leading: Theme.l, bottom: Theme.s, trailing: Theme.l))
             }
 
             if !favorites.albums.isEmpty {
-                Section("Albums") {
+                Section {
                     ScrollView(.horizontal) {
-                        LazyHStack(spacing: 14) {
+                        LazyHStack(alignment: .top, spacing: Theme.m) {
                             ForEach(favorites.albums) { album in
                                 // A List row swallows NavigationLinks nested in a scroller, so tiles are buttons.
                                 Button { openAlbum = album } label: { AlbumTile(album: album).frame(width: 140) }
@@ -44,32 +39,37 @@ struct FavoritesView: View {
                             }
                         }
                         .scrollTargetLayout()
+                        .padding(.horizontal, Theme.l)
                     }
                     .scrollTargetBehavior(.viewAligned)
                     .scrollIndicators(.hidden)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                }
+                    .listRowInsets(EdgeInsets(top: Theme.s, leading: 0, bottom: Theme.s, trailing: 0))
+                    .listRowSeparator(.hidden)
+                } header: { sectionTitle("Albums") }
             }
 
             if !favorites.songs.isEmpty {
-                Section("Songs") {
+                Section {
                     ForEach(Array(favorites.songs.enumerated()), id: \.element.id) { index, song in
                         Button { model.player.play(favorites.songs, startAt: index) } label: {
-                            SongRow(song: song, showsArtwork: true)
+                            SongRow(song: song, showsArtwork: true, showsHeart: false)
                         }
                         .buttonStyle(.plain)
                         .songMenu(song)
                     }
-                }
+                } header: { sectionTitle("Songs") }
             }
         }
+        .listStyle(.plain)
         .overlay {
-            if favorites.loaded, favorites.songs.isEmpty, favorites.albums.isEmpty {
+            if favorites.loaded, isEmpty {
                 ContentUnavailableView(
                     "No Favorites Yet",
                     systemImage: "heart",
-                    description: Text("Tap the heart on a song or album to keep it here.")
+                    description: Text("Tap the heart on a song or album to keep it here. Long-press an album to heart it from anywhere.")
                 )
+            } else if !favorites.loaded, isEmpty {
+                LoadingView()
             }
         }
         .navigationTitle("Favorites")
@@ -77,27 +77,74 @@ struct FavoritesView: View {
         .refreshable { await model.refresh() }
         .task { await model.refresh() }
         .confirmationDialog("Remove downloaded favorites?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button("Remove Downloads", role: .destructive) { downloads.setKeepFavorites(false) }
+            Button("Remove Downloads", role: .destructive) { model.downloads.setKeepFavorites(false) }
         } message: {
             Text("Your hearts stay. The songs will need a connection to play.")
         }
     }
 
-    private var statusText: String {
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title).font(.title3.bold()).foregroundStyle(.primary).textCase(nil)
+    }
+}
+
+/// Keep on This iPhone: the switch, what it's doing, and a bar while it downloads.
+private struct KeepCard: View {
+    @Environment(AppModel.self) private var model
+    @Binding var confirmingRemove: Bool
+
+    var body: some View {
         let downloads = model.downloads
-        guard downloads.keepFavorites else { return "Off" }
-        switch downloads.status {
+        VStack(alignment: .leading, spacing: Theme.m) {
+            Toggle(isOn: Binding(
+                get: { downloads.keepFavorites },
+                set: { keep in
+                    if keep { downloads.setKeepFavorites(true) } else { confirmingRemove = true }
+                }
+            )) {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Keep on This iPhone").font(.headline)
+                        Text(downloads.keepFavorites ? downloads.summary : "Play favorites without a signal")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(.tint)
+                }
+            }
+            if downloads.keepFavorites, case .downloading(let done, let total) = downloads.status, total > 0 {
+                ProgressView(value: Double(done), total: Double(total))
+                    .accessibilityLabel("Downloading favorites")
+            }
+            if downloads.keepFavorites {
+                Divider()
+                Toggle("Download over Cellular", isOn: Binding(
+                    get: { downloads.allowsCellular },
+                    set: { downloads.allowsCellular = $0 }
+                ))
+                .font(.subheadline)
+            }
+        }
+        .padding(Theme.l)
+        .background(.fill.quinary, in: .rect(cornerRadius: Theme.card))
+    }
+}
+
+extension Downloads {
+    /// "128 songs · 1.2 GB", or what it's doing right now.
+    var summary: String {
+        switch status {
         case .checking:
             return "Checking favorites…"
         case .downloading(let done, let total):
-            return "Downloading \(done + 1) of \(total)"
+            return "Downloading \(min(done + 1, total)) of \(total)"
         case .waiting(let reason):
             return reason
         case .idle:
-            let count = downloads.manifest.files.count
+            let count = manifest.files.count
             let songs = count == 1 ? "1 song" : "\(count) songs"
-            let size = ByteCountFormatter.string(fromByteCount: downloads.bytesOnDevice, countStyle: .file)
-            let failed = downloads.failedCount > 0 ? " · \(downloads.failedCount) couldn't download" : ""
+            let size = ByteCountFormatter.string(fromByteCount: bytesOnDevice, countStyle: .file)
+            let failed = failedCount > 0 ? " · \(failedCount) couldn't download" : ""
             return count == 0 ? "Up to date" : "\(songs) · \(size)\(failed)"
         }
     }

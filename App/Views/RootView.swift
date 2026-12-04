@@ -40,11 +40,11 @@ struct MainTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory {
+        .modifier(MiniPlayerAccessory(isPlaying: model.player.current != nil) {
             MiniPlayer()
                 .contentShape(.rect)
-                .onTapGesture { showingNowPlaying = true }
-        }
+                .onTapGesture { if model.player.current != nil { showingNowPlaying = true } }
+        })
         .sheet(isPresented: $showingNowPlaying) {
             NowPlayingView()
         }
@@ -55,6 +55,21 @@ struct MainTabs: View {
             Button("OK") {}
         } message: {
             Text(model.favorites.errorMessage ?? "")
+        }
+    }
+}
+
+/// The mini player above the tab bar, hidden while nothing is queued where the
+/// system allows it (iOS 26.1); on 26.0 it offers Shuffle Everything instead.
+private struct MiniPlayerAccessory<Accessory: View>: ViewModifier {
+    let isPlaying: Bool
+    @ViewBuilder let accessory: () -> Accessory
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: isPlaying, content: accessory)
+        } else {
+            content.tabViewBottomAccessory(content: accessory)
         }
     }
 }

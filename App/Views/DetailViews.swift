@@ -4,6 +4,7 @@ import SwiftUI
 struct AlbumView: View {
     @Environment(AppModel.self) private var model
     let album: Album
+    @State private var openArtist: Artist?
 
     var body: some View {
         Loader(load: { try await loadAlbum() }) { full in
@@ -13,8 +14,10 @@ struct AlbumView: View {
                     CollectionHeader(
                         coverArt: full.coverArt,
                         title: full.name,
-                        subtitle: full.artist,
-                        detail: [full.genre, full.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
+                        artistName: full.artist,
+                        openArtist: full.artistId.map { id in { openArtist = Artist(id: id, name: full.artist ?? "") } },
+                        detail: [full.year.map(String.init), full.genre, songs.isEmpty ? nil : songsSummary(songs)]
+                            .compactMap { $0 }.joined(separator: " · "),
                         quality: songs.first?.quality,
                         songs: songs
                     )
@@ -29,13 +32,17 @@ struct AlbumView: View {
                         .buttonStyle(.plain)
                         .songMenu(song)
                     }
-                } footer: {
-                    Text(summary(songs))
                 }
             }
             .listStyle(.plain)
+        } placeholder: {
+            VStack {
+                CollectionHeader(coverArt: album.coverArt, title: album.name, artistName: album.artist, openArtist: nil, detail: " ", quality: nil, songs: [])
+                Spacer()
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openArtist) { ArtistView(artist: $0) }
         .toolbar {
             let isOn = model.favorites.contains(album)
             HeartButton(isOn: isOn) { model.favorites.toggle(album) }
@@ -63,11 +70,17 @@ struct PlaylistView: View {
             let songs = full.entry ?? []
             List {
                 Section {
-                    CollectionHeader(coverArt: full.coverArt, title: full.name, subtitle: nil, detail: "", quality: nil, songs: songs)
+                    CollectionHeader(coverArt: full.coverArt, title: full.name, artistName: nil, openArtist: nil,
+                                     detail: songs.isEmpty ? "" : songsSummary(songs), quality: nil, songs: songs)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets())
                 }
                 Section {
+                    if songs.isEmpty {
+                        ContentUnavailableView("Empty Playlist", systemImage: "music.note.list",
+                                               description: Text("Songs you add on your server show up here."))
+                            .listRowSeparator(.hidden)
+                    }
                     ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                         Button { model.player.play(songs, startAt: index) } label: {
                             SongRow(song: song, showsArtwork: true)
@@ -75,58 +88,75 @@ struct PlaylistView: View {
                         .buttonStyle(.plain)
                         .songMenu(song)
                     }
-                } footer: {
-                    Text(summary(songs))
                 }
             }
             .listStyle(.plain)
+        } placeholder: {
+            VStack {
+                CollectionHeader(coverArt: playlist.coverArt, title: playlist.name, artistName: nil, openArtist: nil, detail: " ", quality: nil, songs: [])
+                Spacer()
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-private func summary(_ songs: [Song]) -> String {
-    let minutes = songs.reduce(0) { $0 + ($1.duration ?? 0) } / 60
-    let count = songs.count == 1 ? "1 song" : "\(songs.count) songs"
-    return minutes >= 60 ? "\(count), \(minutes / 60) hr \(minutes % 60) min" : "\(count), \(minutes) min"
-}
-
-/// Big art, title, and the Play / Shuffle buttons at the top of an album or playlist.
+/// Big art, title, artist and the Play / Shuffle buttons at the top of an album or playlist.
 struct CollectionHeader: View {
     @Environment(AppModel.self) private var model
     let coverArt: String?
     let title: String
-    let subtitle: String?
+    let artistName: String?
+    /// Set when the server knows the artist, so the name opens their page.
+    let openArtist: (() -> Void)?
     let detail: String
     let quality: AudioQuality?
     let songs: [Song]
 
     var body: some View {
-        VStack(spacing: 10) {
-            CoverArt(id: coverArt, size: 600, cornerRadius: 12)
-                .frame(maxWidth: 260)
-                .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
-                .padding(.top, 8)
-            Text(title).font(.title2.bold()).multilineTextAlignment(.center)
-            if let subtitle { Text(subtitle).font(.title3).foregroundStyle(.tint) }
-            if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
-            if let quality { QualityBadge(quality: quality) }
-            HStack(spacing: 12) {
-                Button { model.player.play(songs) } label: {
-                    Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+        VStack(spacing: Theme.s) {
+            CoverArt(id: coverArt, size: 600, cornerRadius: Theme.card)
+                .frame(maxWidth: 264)
+                .shadow(color: Theme.night.opacity(0.25), radius: 18, y: 10)
+                .padding(.top, Theme.s)
+                .padding(.bottom, Theme.s)
+            Text(title)
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            if let openArtist, let artistName {
+                Button(action: openArtist) {
+                    HStack(spacing: 2) {
+                        Text(artistName)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }
+                    .font(.title3.weight(.medium))
                 }
-                Button { model.player.shuffle(songs) } label: {
-                    Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
-                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+                .accessibilityHint("Opens the artist")
+            } else if let artistName {
+                Text(artistName).font(.title3).foregroundStyle(.secondary)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .font(.headline)
+            if !detail.isEmpty {
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            if let quality { QualityBadge(quality: quality) }
+            HStack(spacing: Theme.m) {
+                Button { model.player.play(songs) } label: {
+                    Label("Play", systemImage: "play.fill")
+                }
+                .buttonStyle(.lowtidePrimary)
+                Button { model.player.shuffle(songs) } label: {
+                    Label("Shuffle", systemImage: "shuffle")
+                }
+                .buttonStyle(.lowtideSecondary)
+            }
             .disabled(songs.isEmpty)
-            .padding(.top, 4)
+            .padding(.top, Theme.m)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Theme.l)
+        .padding(.bottom, Theme.l)
         .frame(maxWidth: .infinity)
     }
 }

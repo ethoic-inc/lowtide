@@ -9,20 +9,35 @@ struct HomeView: View {
         var recent: [Album] = []
         var frequent: [Album] = []
         var random: [Album] = []
+        var isEmpty: Bool { newest.isEmpty && recent.isEmpty && frequent.isEmpty && random.isEmpty }
     }
 
     var body: some View {
         Loader(load: load) { shelves in
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: Theme.xl) {
                     ShuffleAllCard()
-                        .padding(.horizontal)
-                    shelf("Recently Added", shelves.newest)
-                    shelf("Recently Played", shelves.recent)
-                    shelf("Most Played", shelves.frequent)
-                    shelf("Something Different", shelves.random)
+                        .padding(.horizontal, Theme.l)
+                    if shelves.isEmpty {
+                        ContentUnavailableView("No Music Yet", systemImage: "music.note",
+                                               description: Text("Albums on your server show up here once it finishes scanning."))
+                    }
+                    shelf("Recently Added", shelves.newest, type: .newest)
+                    shelf("Recently Played", shelves.recent, type: .recent)
+                    shelf("Most Played", shelves.frequent, type: .frequent)
+                    shelf("Something Different", shelves.random, type: .random)
                 }
-                .padding(.vertical)
+                .padding(.vertical, Theme.l)
+            }
+        } placeholder: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.xl) {
+                    ShuffleAllCard().padding(.horizontal, Theme.l)
+                    let fake = (0..<6).map { Album(id: "p\($0)", name: "Album name", artist: "Artist") }
+                    shelf("Recently Added", fake, type: .newest)
+                    shelf("Recently Played", fake, type: .recent)
+                }
+                .padding(.vertical, Theme.l)
             }
         }
         .navigationTitle("Home")
@@ -39,21 +54,21 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func shelf(_ title: String, _ albums: [Album]) -> some View {
+    private func shelf(_ title: String, _ albums: [Album], type: AlbumListType) -> some View {
         if !albums.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(title).font(.title2.bold()).padding(.horizontal)
+            VStack(alignment: .leading, spacing: Theme.m) {
+                SectionHeader(title: title) { AlbumsGrid(title: title, type: type) }
                 ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 14) {
+                    LazyHStack(alignment: .top, spacing: Theme.m) {
                         ForEach(albums) { album in
                             NavigationLink(value: album) {
-                                AlbumTile(album: album).frame(width: 150)
+                                AlbumTile(album: album).frame(width: 140)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     .scrollTargetLayout()
-                    .padding(.horizontal)
+                    .padding(.horizontal, Theme.l)
                 }
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.viewAligned)
@@ -77,26 +92,31 @@ struct ShuffleAllCard: View {
                 }
             }
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: working ? "hourglass" : "shuffle")
-                    .font(.title2.weight(.semibold))
-                    .frame(width: 48, height: 48)
-                    .background(.white.opacity(0.18), in: .circle)
+            HStack(spacing: Theme.m) {
+                ZStack {
+                    Circle().fill(Theme.amber)
+                    if working {
+                        ProgressView().tint(Theme.night)
+                    } else {
+                        Image(systemName: "shuffle").font(.headline).foregroundStyle(Theme.night)
+                    }
+                }
+                .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Shuffle Everything").font(.headline)
-                    Text("A random mix from your whole library").font(.subheadline).opacity(0.85)
+                    Text("A random mix from your library").font(.subheadline).foregroundStyle(Theme.moonlight.opacity(0.75))
                 }
-                Spacer()
+                Spacer(minLength: 0)
             }
-            .foregroundStyle(.white)
-            .padding()
-            .background(
-                LinearGradient(colors: [Color.accentColor, Color(red: 0.05, green: 0.2, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: .rect(cornerRadius: 16)
-            )
+            .foregroundStyle(Theme.moonlight)
+            .padding(Theme.m)
+            .background(LinearGradient(colors: [Theme.shallows, Theme.sea], startPoint: .leading, endPoint: .trailing),
+                        in: .rect(cornerRadius: Theme.card))
         }
         .buttonStyle(.plain)
         .disabled(working)
+        .accessibilityLabel("Shuffle Everything")
+        .accessibilityHint("Plays a random mix from your library")
     }
 }
 
@@ -115,6 +135,7 @@ struct AccountMenu: ToolbarContent {
             } label: {
                 Image(systemName: "person.crop.circle")
             }
+            .accessibilityLabel("Account")
         }
     }
 }
