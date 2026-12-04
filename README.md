@@ -44,8 +44,9 @@ entitlement on your developer account.
 
 ## Status
 
-Early. Planned next: downloads for offline listening, starring from Now
-Playing, lyrics, and a Mac and iPad layout.
+Early. Works today: lossless and hi-res playback with no gaps, hearts, Keep
+Favorites on This iPhone, and playback that rides out dropped connections.
+Planned next: progressive streaming, lyrics, and a Mac and iPad layout.
 
 ## License
 

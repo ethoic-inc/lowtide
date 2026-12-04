@@ -43,8 +43,7 @@ public struct AudioQuality: Hashable, Sendable {
             return bitRate.map { "\($0) kbps" }
         }
         guard let rate = sampleRate else { return bitDepth.map { "\($0)-bit" } }
-        let khz = Double(rate) / 1000
-        let rateText = khz.rounded() == khz ? String(Int(khz)) : String(format: "%.1f", khz)
+        let rateText = OutputMatch.kilohertz(Double(rate))
         if let depth = bitDepth { return "\(depth)-bit/\(rateText) kHz" }
         return "\(rateText) kHz"
     }

@@ -32,6 +32,17 @@ public struct PlayQueue: Equatable, Sendable {
         return repeatMode == .all ? songs.first : nil
     }
 
+    /// The next `count` songs that will play on their own, for prefetching.
+    public func upcoming(_ count: Int) -> [Song] {
+        var copy = self
+        var songs: [Song] = []
+        while songs.count < count, copy.advanceAfterFinish(), let song = copy.current {
+            if songs.contains(song) || song == current && repeatMode != .one { break }
+            songs.append(song)
+        }
+        return songs
+    }
+
     /// The current song ended by itself. Returns false at the end of the queue.
     @discardableResult
     public mutating func advanceAfterFinish() -> Bool {
