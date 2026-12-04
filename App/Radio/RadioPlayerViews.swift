@@ -4,21 +4,26 @@ import SwiftUI
 /// The mini player while a station is on.
 struct RadioMiniPlayer: View {
     @Environment(AppModel.self) private var model
+    /// Inline beside the shrunken tab bar: title only, so it has room.
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
     var body: some View {
         let radio = model.radio
-        HStack(spacing: Theme.m) {
+        let inline = placement == .inline
+        HStack(spacing: inline ? Theme.s : Theme.m) {
             if let station = radio.station {
-                StationArtwork(station: station, size: 32)
+                StationArtwork(station: station, size: inline ? 28 : 32)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(radio.nowPlaying?.title ?? radio.station?.name ?? "Radio")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Text(subtitle(radio))
-                    .font(.caption)
-                    .foregroundStyle(radio.errorMessage == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                    .lineLimit(1)
+                if !inline || radio.errorMessage != nil {
+                    Text(subtitle(radio))
+                        .font(.caption)
+                        .foregroundStyle(radio.errorMessage == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                        .lineLimit(1)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityHint("Opens Now Playing")
@@ -39,7 +44,8 @@ struct RadioMiniPlayer: View {
             .frame(width: 38, height: 38)
         }
         .foregroundStyle(.primary)
-        .padding(.horizontal, Theme.m)
+        .padding(.leading, inline ? Theme.s : Theme.m)
+        .padding(.trailing, inline ? Theme.xs : Theme.m)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 

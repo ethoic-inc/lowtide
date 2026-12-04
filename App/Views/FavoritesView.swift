@@ -91,6 +91,8 @@ struct FavoritesView: View {
 private struct KeepCard: View {
     @Environment(AppModel.self) private var model
     @Binding var confirmingRemove: Bool
+    /// Both rows' icons share a column so their text lines up.
+    private static let iconWidth: CGFloat = 28
 
     var body: some View {
         let downloads = model.downloads
@@ -109,19 +111,30 @@ private struct KeepCard: View {
                     }
                 } icon: {
                     Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(.tint)
+                        .frame(width: Self.iconWidth)
                 }
             }
+            .tint(Color.accentColor)
             if downloads.keepFavorites, case .downloading(let done, let total) = downloads.status, total > 0 {
                 ProgressView(value: Double(done), total: Double(total))
                     .accessibilityLabel("Downloading favorites")
             }
             if downloads.keepFavorites {
                 Divider()
-                Toggle("Download over Cellular", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { downloads.allowsCellular },
                     set: { downloads.allowsCellular = $0 }
-                ))
-                .font(.subheadline)
+                )) {
+                    Label {
+                        Text("Download over Cellular").font(.subheadline)
+                    } icon: {
+                        Image(systemName: "antenna.radiowaves.left.and.right")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(width: Self.iconWidth)
+                    }
+                }
+                .tint(Color.accentColor)
             }
         }
         .padding(Theme.l)

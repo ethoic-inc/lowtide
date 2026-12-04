@@ -5,15 +5,19 @@ import SwiftUI
 /// nothing is, one tap to shuffle the library.
 struct MiniPlayer: View {
     @Environment(AppModel.self) private var model
+    /// Inline when the tab bar shrinks on scroll: the bar sits between the tab
+    /// button and Search with little room, so drop the artist line and Next.
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @State private var shuffling = false
     @State private var nextTaps = 0
 
     var body: some View {
         let player = model.player
+        let inline = placement == .inline
         if let song = player.current {
-            HStack(spacing: Theme.m) {
+            HStack(spacing: inline ? Theme.s : Theme.m) {
                 CoverArt(id: song.coverArt, size: 120, cornerRadius: Theme.rowArt)
-                    .frame(width: 32)
+                    .frame(width: inline ? 28 : 32)
                     .id(song.id)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                 VStack(alignment: .leading, spacing: 1) {
@@ -22,7 +26,7 @@ struct MiniPlayer: View {
                         .lineLimit(1)
                     if let error = player.errorMessage {
                         Text(error).font(.caption).foregroundStyle(.red).lineLimit(1)
-                    } else if let artist = song.artist {
+                    } else if !inline, let artist = song.artist {
                         Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -45,23 +49,26 @@ struct MiniPlayer: View {
                     }
                 }
                 .frame(width: 38, height: 38)
-                Button {
-                    nextTaps += 1
-                    player.next()
-                } label: {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .symbolEffect(.bounce.byLayer, value: nextTaps)
+                if !inline {
+                    Button {
+                        nextTaps += 1
+                        player.next()
+                    } label: {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .symbolEffect(.bounce.byLayer, value: nextTaps)
+                    }
+                    .buttonStyle(.transport(diameter: 38))
+                    .accessibilityLabel("Next")
                 }
-                .buttonStyle(.transport(diameter: 38))
-                .accessibilityLabel("Next")
             }
             .foregroundStyle(.primary)
             .animation(Motion.swap, value: song.id)
-            .padding(.horizontal, Theme.m)
+            .padding(.leading, inline ? Theme.s : Theme.m)
+            .padding(.trailing, inline ? Theme.xs : Theme.m)
             .overlay(alignment: .bottom) {
                 ProgressLine(fraction: player.duration > 0 ? player.currentTime / player.duration : 0)
-                    .padding(.horizontal, Theme.xl)
+                    .padding(.horizontal, inline ? Theme.m : Theme.xl)
             }
             // The accessory bar has a fixed height; larger text would clip.
             // VoiceOver still reads the full title and artist.
@@ -95,6 +102,22 @@ struct MiniPlayer: View {
             .accessibilityHint("Plays a random mix from your library")
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
+    }
+}
+
+/// "Plays at 96 kHz, untouched" or "Device plays at 48 kHz", beside or under
+/// the quality badge.
+private struct OutputNote: View {
+    let output: OutputMatch
+
+    var body: some View {
+        Label(output.label, systemImage: output.isNative ? "checkmark.circle" : "arrow.triangle.2.circlepath")
+            .labelStyle(.titleAndIcon)
+            .font(.caption)
+            .imageScale(.small)
+            .foregroundStyle(Theme.moonlight.opacity(0.62))
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -179,14 +202,18 @@ struct NowPlayingView: View {
                     .foregroundStyle(Theme.moonlight.opacity(0.62))
                     .lineLimit(1)
                 if let song = player.current {
-                    HStack(spacing: Theme.s) {
-                        QualityBadge(quality: song.quality).environment(\.colorScheme, .dark)
-                        if let output = player.output, song.quality.tier != .lossy {
-                            Label(output.label, systemImage: output.isNative ? "checkmark.circle" : "arrow.triangle.2.circlepath")
-                                .font(.caption)
-                                .foregroundStyle(Theme.moonlight.opacity(0.7))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                    let badge = QualityBadge(quality: song.quality).environment(\.colorScheme, .dark)
+                    let output = song.quality.tier == .lossy ? nil : player.output
+                    // Side by side when both fit on one line, else stacked;
+                    // neither ever wraps mid-phrase.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.s) {
+                            badge
+                            if let output { OutputNote(output: output) }
+                        }
+                        VStack(alignment: .leading, spacing: Theme.xs) {
+                            badge
+                            if let output { OutputNote(output: output) }
                         }
                     }
                     .padding(.top, Theme.xs)

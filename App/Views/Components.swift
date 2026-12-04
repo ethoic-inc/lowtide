@@ -52,6 +52,8 @@ struct QualityBadge: View {
                 Text(quality.label)
             }
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, Theme.s)
             .padding(.vertical, 3)
             .foregroundStyle(quality.tier == .lossy ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
