@@ -29,14 +29,16 @@ struct RadioMiniPlayer: View {
                 } else {
                     Button { radio.togglePlayPause() } label: {
                         Image(systemName: radio.isPlaying ? "stop.fill" : "play.fill")
+                            .font(.system(size: 18, weight: .semibold))
                             .contentTransition(.symbolEffect(.replace))
                     }
+                    .buttonStyle(.transport(diameter: 38))
                     .accessibilityLabel(radio.isPlaying ? "Stop" : "Play")
                 }
             }
-            .frame(width: 36, height: 36)
+            .frame(width: 38, height: 38)
         }
-        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
         .padding(.horizontal, Theme.m)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
@@ -62,9 +64,10 @@ struct RadioNowPlayingView: View {
             Spacer(minLength: 0)
             if let station = radio.station {
                 StationArtwork(station: station, size: 300, cornerRadius: Theme.card)
-                    .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                    .scaleEffect(radio.isPlaying ? 1 : 0.9)
-                    .animation(.spring(duration: 0.5, bounce: 0.15), value: radio.isPlaying)
+                    .shadow(color: .black.opacity(radio.isPlaying ? 0.45 : 0.25),
+                            radius: radio.isPlaying ? 30 : 14, y: radio.isPlaying ? 16 : 8)
+                    .scaleEffect(radio.isPlaying ? 1 : 0.88)
+                    .animation(.spring(duration: 0.55, bounce: 0.22), value: radio.isPlaying)
             }
             Spacer(minLength: 0)
 
@@ -76,14 +79,12 @@ struct RadioNowPlayingView: View {
                     Spacer(minLength: Theme.s)
                     if let station = radio.station {
                         let isOn = model.radioLibrary.isSaved(station)
-                        Button(isOn ? "Remove from Saved" : "Save Station", systemImage: isOn ? "heart.fill" : "heart") {
+                        FavoriteButton(isOn: isOn, size: 24, onColor: Theme.amber,
+                                       offColor: Theme.moonlight.opacity(0.75),
+                                       labels: ("Remove from Saved", "Save Station")) {
                             model.radioLibrary.toggle(station)
                         }
-                        .labelStyle(.iconOnly)
-                        .font(.title2)
-                        .foregroundStyle(isOn ? Theme.amber : Theme.moonlight.opacity(0.75))
-                        .symbolEffect(.bounce, value: isOn)
-                        .sensoryFeedback(.impact(weight: .light), trigger: isOn)
+                        .padding(.trailing, -10)
                     }
                 }
                 if let artist = radio.nowPlaying?.artist {
@@ -110,18 +111,23 @@ struct RadioNowPlayingView: View {
 
             Button { radio.togglePlayPause() } label: {
                 ZStack {
-                    Circle().fill(Theme.amber)
+                    Circle().fill(Theme.amberFill)
+                        .overlay { Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1).blendMode(.overlay) }
+                        .shadow(color: Theme.amber.opacity(radio.isPlaying ? 0.5 : 0.25), radius: radio.isPlaying ? 18 : 8, y: 6)
                     if radio.isLoading {
                         ProgressView().controlSize(.large).tint(Theme.night)
                     } else {
                         Image(systemName: radio.isPlaying ? "stop.fill" : "play.fill")
-                            .font(.system(size: 32, weight: .semibold))
+                            .font(.system(size: 30, weight: .bold))
                             .foregroundStyle(Theme.night)
-                            .contentTransition(.symbolEffect(.replace))
+                            .offset(x: radio.isPlaying ? 0 : 2)
+                            .contentTransition(.symbolEffect(.replace.downUp))
                     }
                 }
                 .frame(width: 76, height: 76)
+                .animation(Motion.swap, value: radio.isPlaying)
             }
+            .buttonStyle(.transport(diameter: 76, highlight: Theme.amber))
             .accessibilityLabel(radio.isPlaying || radio.isLoading ? "Stop" : "Play")
 
             VolumeSlider().frame(height: 34).tint(Theme.moonlight)
@@ -134,7 +140,6 @@ struct RadioNowPlayingView: View {
             }
             .padding(.bottom, Theme.s)
         }
-        .buttonStyle(.plain)
         .foregroundStyle(Theme.moonlight)
         .padding(.horizontal, Theme.xxl - 4)
         .background {

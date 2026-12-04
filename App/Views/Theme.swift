@@ -10,6 +10,12 @@ enum Theme {
     static let shallows = Color(red: 0x16 / 255, green: 0x71 / 255, blue: 0x7A / 255)
     static let moonlight = Color(red: 0xFB / 255, green: 0xFF / 255, blue: 0xFE / 255)
     static let amber = Color(red: 0xFF / 255, green: 0xC0 / 255, blue: 0x7A / 255)
+    /// Amber's lit top and shaded bottom, for filled buttons that read as solid
+    /// rather than pastel.
+    static let amberDeep = Color(red: 0xF5 / 255, green: 0xA2 / 255, blue: 0x4E / 255)
+    static let amberFill = LinearGradient(colors: [amber, amberDeep], startPoint: .top, endPoint: .bottom)
+    /// Teal tiles (Library categories, the Shuffle card).
+    static let seaFill = LinearGradient(colors: [Color(red: 0x1E / 255, green: 0x86 / 255, blue: 0x8F / 255), sea], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     /// Night sky to sea, for full-screen dark surfaces.
     static let nightGradient = LinearGradient(colors: [shallows, sea, night], startPoint: .top, endPoint: .bottom)
@@ -31,37 +37,56 @@ enum Theme {
     static let rowArtSize: CGFloat = 48
 }
 
-/// The main action: an amber capsule with night-teal text (11:1 contrast).
+/// The main action: an amber capsule with night-teal text (11:1 contrast). Lit
+/// from above, with a soft amber glow that tucks in as you press.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
         configuration.label
-            .font(.headline)
+            .font(.body.weight(.semibold))
             .foregroundStyle(Theme.night)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.l)
-            .background(Theme.amber, in: .capsule)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(Theme.amberFill)
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: 1)
+                    }
+                    .shadow(color: Theme.amberDeep.opacity(isEnabled ? (pressed ? 0.18 : 0.38) : 0), radius: pressed ? 4 : 12, y: pressed ? 2 : 6)
+            }
+            .contentShape(.capsule)
+            .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(pressed ? 0.96 : 1)
+            .animation(Motion.pressed(pressed), value: pressed)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: pressed) { _, now in now }
     }
 }
 
-/// The action beside the main one: a quiet tinted capsule.
+/// The action beside the main one: a crisp outlined capsule in the tint.
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
         configuration.label
-            .font(.headline)
+            .font(.body.weight(.semibold))
             .foregroundStyle(.tint)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.l)
-            .background(.tint.opacity(0.14), in: .capsule)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(.tint.opacity(pressed ? 0.16 : 0.08))
+                    .overlay { Capsule(style: .continuous).strokeBorder(.tint.opacity(0.28), lineWidth: 1) }
+            }
+            .contentShape(.capsule)
+            .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(pressed ? 0.96 : 1)
+            .animation(Motion.pressed(pressed), value: pressed)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: pressed) { _, now in now }
     }
 }
 

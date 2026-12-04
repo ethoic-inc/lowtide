@@ -166,7 +166,7 @@ struct StationRow: View {
                                 // heavier mark keep "what's playing" readable on any of them.
                                 // The bars breathe at full strength instead of PlayingIndicator's
                                 // variable color, which fades them to nearly nothing mid-cycle.
-                                RoundedRectangle(cornerRadius: Theme.rowArt).fill(Theme.night.opacity(0.72))
+                                RoundedRectangle(cornerRadius: Theme.rowArt, style: .continuous).fill(Theme.night.opacity(0.72))
                                 Image(systemName: "waveform")
                                     .font(.title3.weight(.bold))
                                     .foregroundStyle(Theme.amber)
@@ -191,19 +191,17 @@ struct StationRow: View {
                 .padding(.vertical, 2)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.row)
 
             Button {
                 model.radioLibrary.toggle(station)
             } label: {
-                Image(systemName: isSaved ? "heart.fill" : "heart")
-                    .foregroundStyle(isSaved ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                AnimatedHeart(isOn: isSaved, size: 17, onColor: Theme.amberDeep, offColor: .secondary)
                     .frame(width: 36, height: 44)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel(isSaved ? "Remove from Saved" : "Save Station")
-            .sensoryFeedback(.impact(weight: .light), trigger: isSaved)
         }
         .contextMenu {
             Button("Play", systemImage: "play.fill") { radio.play(model.radioLibrary.resolved(station)) }
@@ -254,7 +252,7 @@ struct StationArtwork: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: cornerRadius))
+        .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
         .task(id: station.id) {
             image = model.radioArtwork.cached(station)
             if image == nil { image = await model.radioArtwork.image(for: station) }

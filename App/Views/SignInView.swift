@@ -60,7 +60,7 @@ struct SignInView: View {
                             .onSubmit { if canSignIn { Task { await signIn(.own) } } }
                     }
                 }
-                .background(Theme.moonlight.opacity(0.08), in: .rect(cornerRadius: Theme.card))
+                .background(Theme.moonlight.opacity(0.08), in: .rect(cornerRadius: Theme.card, style: .continuous))
 
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
