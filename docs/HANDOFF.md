@@ -3,7 +3,9 @@
 _Updated 2026-12-04._
 
 ## State
-- 0.1.0, first build. Not on TestFlight or the App Store.
+- 0.1.0 (1) is on TestFlight as "Lowtide Music" (the plain name was taken;
+  the home-screen name stays Lowtide), Testing in the internal group
+  "Jake's iPhone". Not on the App Store.
 - Works in the simulator against demo.navidrome.org: sign-in, Home shelves,
   Library (playlists, artists, albums, favorites, recently added), search,
   album and playlist pages, playback with gapless queue, Now Playing, queue,
