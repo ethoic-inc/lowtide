@@ -34,3 +34,6 @@ Ethoic Inc. Start with `docs/HANDOFF.md`.
   it when the task is done. Reuse existing simulators.
 - Launch argument `-LowtideDemoSignIn` signs in to the demo for screenshots.
 - CI: `.github/workflows/ci.yml` runs both.
+
+## Release (autonomous release rule)
+Merging to main deploys: no. CI only builds and tests; no Xcode Cloud check, deploying workflow or other hookup (checked 2026-12-13).
