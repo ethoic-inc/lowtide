@@ -1,3 +1,5 @@
+Parked by Jake 2026-12-21: no work until he reopens it.
+
 # Lowtide handoff
 
 _Updated 2026-12-04._
@@ -7,7 +9,7 @@ _Updated 2026-12-04._
   album-art Now Playing, downloads in Settings and the compact album header,
   is uploaded to TestFlight as "Lowtide Music" (the plain name was taken;
   the home-screen name stays Lowtide), Testing in the internal group
-  "Jake's iPhone". Not on the App Store.
+  "Internal testers". Not on the App Store.
 - TestFlight upload: archive, export with manual signing (Apple Distribution
   cert, "Lowtide App Store" profile), then `altool --upload-app` with the App Manager API
   key the Stratumus TestFlight script uses (it can't cloud-sign, so automatic
